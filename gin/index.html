@@ -1,0 +1,1722 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gin Training · Todo API</title>
+<style>
+:root{color-scheme:light;--paper:#f7f9fa;--ink:#172b39;--muted:#496473;--line:#d9e3e7;--accent:#087494;--pale:#e8f5f8;--code:#142b38}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.75 "Noto Sans Thai",Tahoma,sans-serif}a{color:var(--accent)}a:focus-visible{outline:3px solid #d78810;outline-offset:3px}.layout{display:grid;grid-template-columns:230px minmax(0,1fr);max-width:1260px;margin:auto}.sidebar{position:sticky;top:0;align-self:start;min-height:100vh;padding:30px 18px;background:white;border-right:1px solid var(--line)}nav{display:grid;gap:6px;margin-top:14px}nav a{display:block;padding:5px 8px;border-radius:6px;text-decoration:none}nav a:hover{background:var(--pale)}main{padding:0 clamp(20px,5vw,74px) 70px;min-width:0}header,section{padding:35px 0;border-bottom:1px solid var(--line);scroll-margin-top:12px}header{padding-top:65px}h1,h2,h3{line-height:1.35}h1{font-size:clamp(2.2rem,6vw,3.8rem);margin:0 0 16px}h2{font-size:1.65rem}h3{font-size:1.08rem;margin-top:24px}p{max-width:74ch}pre{overflow:auto;padding:16px 18px;background:var(--code);color:#e8f5f8;border-radius:8px;line-height:1.55}code{font-family:Consolas,monospace}p code,li code{background:var(--pale);padding:.1em .24em;border-radius:4px}.practice{background:var(--pale);border-left:3px solid var(--accent);padding:12px 16px;margin-top:22px}.practice p,.practice h3{margin:0}.meta{color:var(--muted)}
+@media(max-width:740px){.layout{display:block}.sidebar{position:static;min-height:auto;border-right:0;border-bottom:1px solid var(--line)}nav{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}header{padding-top:36px}}
+.file{margin:12px 0;border:1px solid var(--line);border-radius:8px;background:white}.file summary{cursor:pointer;padding:10px 14px;overflow-wrap:anywhere}.file pre{margin:0 12px 12px;tab-size:4}</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar"><strong>Gin Training</strong><nav aria-label="สารบัญบทเรียน"><a href="#setup">1. โครงสร้างโปรเจกต์</a><a href="#health">2. Health Check</a><a href="#create">3. เชื่อม PostgreSQL และสร้าง Todo</a><a href="#read">4. อ่านรายการและอ่านตาม ID</a><a href="#update">5. แก้ไข Todo ด้วย PUT</a><a href="#delete">6. ลบ Todo และตรวจผล</a><a href="#logging">7. อ่าน access log ด้วย Gin Logger</a></nav></aside>
+<main>
+<header><h1>สร้าง Todo API ด้วย Gin</h1><p>ฝึกจัดโครงสร้าง Go server ตั้งแต่ Health Check จากนั้นเพิ่ม CRUD บน PostgreSQL และอ่าน access log ทีละบท</p><p class="meta">สำหรับผู้เรียนที่ผ่าน <a href="../golang/index.html">Go พื้นฐาน</a> และกำลังเริ่มทำ REST API</p></header>
+<section id="setup">
+<h2>1. โครงสร้างโปรเจกต์</h2>
+<p>เปิด <code>gin/</code> ในตัวแก้ไขโค้ดและใช้เป็นโฟลเดอร์ทำงานตลอดคอร์ส บทแรกเริ่มจากโฟลเดอร์ว่างตามผังนี้</p>
+<pre><code>gin/
+├── cmd/
+│   └── api/           จุดเริ่มโปรแกรมและประกอบ dependencies
+├── internal/
+│   ├── config/        อ่าน .env และ environment variables
+│   ├── database/      เปิดและตรวจ connection pool
+│   ├── routes/        ลงทะเบียน routes และ middleware
+│   ├── handlers/      อ่าน request และตอบ HTTP
+│   ├── services/      ตรวจและปรับข้อมูล Todo
+│   ├── models/        โครงสร้างข้อมูล Todo
+│   └── repositories/ รันคำสั่ง SQL
+└── db/                สคริปต์สร้างตาราง</code></pre>
+<p>ตั้งแต่บท 2 เปิดรายการใต้หัวข้อ “เพิ่มหรือแก้ไฟล์” คัดลอกโค้ดทั้งหมดในกล่องไปยัง path ที่ระบุจาก <code>gin/</code> ถ้ามีไฟล์นั้นแล้วให้แทนที่เนื้อหาด้วยโค้ดของบทปัจจุบัน</p>
+<p><strong>เส้นทางคำขอ</strong> Route → Handler → Service → Repository → PostgreSQL โดย <code>main</code> ประกอบ dependencies และ handler ส่ง <code>c.Request.Context()</code> ต่อให้ถึง SQL</p>
+<p>ใช้ Go 1.25 ขึ้นไป เปิด PowerShell ใน <code>gin/</code> สำหรับรัน API และเปิดอีกหน้าต่างสำหรับ <code>curl.exe</code> หยุด API ด้วย <kbd>Ctrl+C</kbd> ก่อนเริ่มบทถัดไป</p>
+<p>อ่านเพิ่มจาก <a href="https://go.dev/doc/modules/layout#server-project">คู่มือการจัด Go module</a></p>
+</section>
+<section id="health"><h2>2. Health Check</h2><p>เริ่มจาก <code>cmd/api/main.go</code> ซึ่งอ่านค่าจาก <code>config.Load()</code> แล้วเรียก <code>routes.New()</code> ให้ Gin จัดการ HTTP ส่วน Health Check บอกว่าโปรแกรมตอบคำขอได้</p><h3>โค้ดที่ใช้ในบทนี้</h3><pre><code>router := gin.New()
+router.Use(gin.Recovery())
+router.GET("/health", func(c *gin.Context) {
+    c.JSON(http.StatusOK, gin.H{"status": "ok"})
+})</code></pre><h3>เพิ่มหรือแก้ไฟล์</h3>
+<details class="file"><summary>เพิ่ม <code>.env.example</code></summary>
+<pre><code data-path=".env.example">PORT=8080
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>.gitignore</code></summary>
+<pre><code data-path=".gitignore">.env
+todo-api.exe
+todo-api
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>cmd/api/main.go</code></summary>
+<pre><code data-path="cmd/api/main.go">package main
+
+import (
+	&quot;log&quot;
+
+	&quot;example.com/gin-course/todo/internal/config&quot;
+	&quot;example.com/gin-course/todo/internal/routes&quot;
+)
+
+func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	router := routes.New()
+	return router.Run(&quot;127.0.0.1:&quot; + cfg.Port)
+}
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>go.mod</code></summary>
+<pre><code data-path="go.mod">module example.com/gin-course/todo
+
+go 1.25.0
+
+require (
+	github.com/gin-gonic/gin v1.12.0
+	github.com/joho/godotenv v1.5.1
+)
+
+require (
+	github.com/bytedance/gopkg v0.1.3 // indirect
+	github.com/bytedance/sonic v1.15.0 // indirect
+	github.com/bytedance/sonic/loader v0.5.0 // indirect
+	github.com/cloudwego/base64x v0.1.6 // indirect
+	github.com/gabriel-vasile/mimetype v1.4.12 // indirect
+	github.com/gin-contrib/sse v1.1.0 // indirect
+	github.com/go-playground/locales v0.14.1 // indirect
+	github.com/go-playground/universal-translator v0.18.1 // indirect
+	github.com/go-playground/validator/v10 v10.30.1 // indirect
+	github.com/goccy/go-json v0.10.5 // indirect
+	github.com/goccy/go-yaml v1.19.2 // indirect
+	github.com/json-iterator/go v1.1.12 // indirect
+	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
+	github.com/leodido/go-urn v1.4.0 // indirect
+	github.com/mattn/go-isatty v0.0.20 // indirect
+	github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd // indirect
+	github.com/modern-go/reflect2 v1.0.2 // indirect
+	github.com/pelletier/go-toml/v2 v2.2.4 // indirect
+	github.com/quic-go/qpack v0.6.0 // indirect
+	github.com/quic-go/quic-go v0.59.0 // indirect
+	github.com/twitchyliquid64/golang-asm v0.15.1 // indirect
+	github.com/ugorji/go/codec v1.3.1 // indirect
+	go.mongodb.org/mongo-driver/v2 v2.5.0 // indirect
+	golang.org/x/arch v0.22.0 // indirect
+	golang.org/x/crypto v0.48.0 // indirect
+	golang.org/x/net v0.51.0 // indirect
+	golang.org/x/sys v0.41.0 // indirect
+	golang.org/x/text v0.34.0 // indirect
+	google.golang.org/protobuf v1.36.10 // indirect
+)
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>go.sum</code></summary>
+<pre><code data-path="go.sum">github.com/bytedance/gopkg v0.1.3 h1:TPBSwH8RsouGCBcMBktLt1AymVo2TVsBVCY4b6TnZ/M=
+github.com/bytedance/gopkg v0.1.3/go.mod h1:576VvJ+eJgyCzdjS+c4+77QF3p7ubbtiKARP3TxducM=
+github.com/bytedance/sonic v1.15.0 h1:/PXeWFaR5ElNcVE84U0dOHjiMHQOwNIx3K4ymzh/uSE=
+github.com/bytedance/sonic v1.15.0/go.mod h1:tFkWrPz0/CUCLEF4ri4UkHekCIcdnkqXw9VduqpJh0k=
+github.com/bytedance/sonic/loader v0.5.0 h1:gXH3KVnatgY7loH5/TkeVyXPfESoqSBSBEiDd5VjlgE=
+github.com/bytedance/sonic/loader v0.5.0/go.mod h1:AR4NYCk5DdzZizZ5djGqQ92eEhCCcdf5x77udYiSJRo=
+github.com/cloudwego/base64x v0.1.6 h1:t11wG9AECkCDk5fMSoxmufanudBtJ+/HemLstXDLI2M=
+github.com/cloudwego/base64x v0.1.6/go.mod h1:OFcloc187FXDaYHvrNIjxSe8ncn0OOM8gEHfghB2IPU=
+github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
+github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
+github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
+github.com/gabriel-vasile/mimetype v1.4.12 h1:e9hWvmLYvtp846tLHam2o++qitpguFiYCKbn0w9jyqw=
+github.com/gabriel-vasile/mimetype v1.4.12/go.mod h1:d+9Oxyo1wTzWdyVUPMmXFvp4F9tea18J8ufA774AB3s=
+github.com/gin-contrib/sse v1.1.0 h1:n0w2GMuUpWDVp7qSpvze6fAu9iRxJY4Hmj6AmBOU05w=
+github.com/gin-contrib/sse v1.1.0/go.mod h1:hxRZ5gVpWMT7Z0B0gSNYqqsSCNIJMjzvm6fqCz9vjwM=
+github.com/gin-gonic/gin v1.12.0 h1:b3YAbrZtnf8N//yjKeU2+MQsh2mY5htkZidOM7O0wG8=
+github.com/gin-gonic/gin v1.12.0/go.mod h1:VxccKfsSllpKshkBWgVgRniFFAzFb9csfngsqANjnLc=
+github.com/go-playground/assert/v2 v2.2.0 h1:JvknZsQTYeFEAhQwI4qEt9cyV5ONwRHC+lYKSsYSR8s=
+github.com/go-playground/assert/v2 v2.2.0/go.mod h1:VDjEfimB/XKnb+ZQfWdccd7VUvScMdVu0Titje2rxJ4=
+github.com/go-playground/locales v0.14.1 h1:EWaQ/wswjilfKLTECiXz7Rh+3BjFhfDFKv/oXslEjJA=
+github.com/go-playground/locales v0.14.1/go.mod h1:hxrqLVvrK65+Rwrd5Fc6F2O76J/NuW9t0sjnWqG1slY=
+github.com/go-playground/universal-translator v0.18.1 h1:Bcnm0ZwsGyWbCzImXv+pAJnYK9S473LQFuzCbDbfSFY=
+github.com/go-playground/universal-translator v0.18.1/go.mod h1:xekY+UJKNuX9WP91TpwSH2VMlDf28Uj24BCp08ZFTUY=
+github.com/go-playground/validator/v10 v10.30.1 h1:f3zDSN/zOma+w6+1Wswgd9fLkdwy06ntQJp0BBvFG0w=
+github.com/go-playground/validator/v10 v10.30.1/go.mod h1:oSuBIQzuJxL//3MelwSLD5hc2Tu889bF0Idm9Dg26cM=
+github.com/goccy/go-json v0.10.5 h1:Fq85nIqj+gXn/S5ahsiTlK3TmC85qgirsdTP/+DeaC4=
+github.com/goccy/go-json v0.10.5/go.mod h1:oq7eo15ShAhp70Anwd5lgX2pLfOS3QCiwU/PULtXL6M=
+github.com/goccy/go-yaml v1.19.2 h1:PmFC1S6h8ljIz6gMRBopkjP1TVT7xuwrButHID66PoM=
+github.com/goccy/go-yaml v1.19.2/go.mod h1:XBurs7gK8ATbW4ZPGKgcbrY1Br56PdM69F7LkFRi1kA=
+github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=
+github.com/google/go-cmp v0.7.0/go.mod h1:pXiqmnSA92OHEEa9HXL2W4E7lf9JzCmGVUdgjX3N/iU=
+github.com/google/gofuzz v1.0.0/go.mod h1:dBl0BpW6vV/+mYPU4Po3pmUjxk6FQPldtuIdl/M65Eg=
+github.com/joho/godotenv v1.5.1 h1:7eLL/+HRGLY0ldzfGMeQkb7vMd0as4CfYvUVzLqw0N0=
+github.com/joho/godotenv v1.5.1/go.mod h1:f4LDr5Voq0i2e/R5DDNOoa2zzDfwtkZa6DnEwAbqwq4=
+github.com/json-iterator/go v1.1.12 h1:PV8peI4a0ysnczrg+LtxykD8LfKY9ML6u2jnxaEnrnM=
+github.com/json-iterator/go v1.1.12/go.mod h1:e30LSqwooZae/UwlEbR2852Gd8hjQvJoHmT4TnhNGBo=
+github.com/klauspost/cpuid/v2 v2.3.0 h1:S4CRMLnYUhGeDFDqkGriYKdfoFlDnMtqTiI/sFzhA9Y=
+github.com/klauspost/cpuid/v2 v2.3.0/go.mod h1:hqwkgyIinND0mEev00jJYCxPNVRVXFQeu1XKlok6oO0=
+github.com/leodido/go-urn v1.4.0 h1:WT9HwE9SGECu3lg4d/dIA+jxlljEa1/ffXKmRjqdmIQ=
+github.com/leodido/go-urn v1.4.0/go.mod h1:bvxc+MVxLKB4z00jd1z+Dvzr47oO32F/QSNjSBOlFxI=
+github.com/mattn/go-isatty v0.0.20 h1:xfD0iDuEKnDkl03q4limB+vH+GxLEtL/jb4xVJSWWEY=
+github.com/mattn/go-isatty v0.0.20/go.mod h1:W+V8PltTTMOvKvAeJH7IuucS94S2C6jfK/D7dTCTo3Y=
+github.com/modern-go/concurrent v0.0.0-20180228061459-e0a39a4cb421/go.mod h1:6dJC0mAP4ikYIbvyc7fijjWJddQyLn8Ig3JB5CqoB9Q=
+github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd h1:TRLaZ9cD/w8PVh93nsPXa1VrQ6jlwL5oN8l14QlcNfg=
+github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd/go.mod h1:6dJC0mAP4ikYIbvyc7fijjWJddQyLn8Ig3JB5CqoB9Q=
+github.com/modern-go/reflect2 v1.0.2 h1:xBagoLtFs94CBntxluKeaWgTMpvLxC4ur3nMaC9Gz0M=
+github.com/modern-go/reflect2 v1.0.2/go.mod h1:yWuevngMOJpCy52FWWMvUC8ws7m/LJsjYzDa0/r8luk=
+github.com/pelletier/go-toml/v2 v2.2.4 h1:mye9XuhQ6gvn5h28+VilKrrPoQVanw5PMw/TB0t5Ec4=
+github.com/pelletier/go-toml/v2 v2.2.4/go.mod h1:2gIqNv+qfxSVS7cM2xJQKtLSTLUE9V8t9Stt+h56mCY=
+github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
+github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
+github.com/quic-go/qpack v0.6.0 h1:g7W+BMYynC1LbYLSqRt8PBg5Tgwxn214ZZR34VIOjz8=
+github.com/quic-go/qpack v0.6.0/go.mod h1:lUpLKChi8njB4ty2bFLX2x4gzDqXwUpaO1DP9qMDZII=
+github.com/quic-go/quic-go v0.59.0 h1:OLJkp1Mlm/aS7dpKgTc6cnpynnD2Xg7C1pwL6vy/SAw=
+github.com/quic-go/quic-go v0.59.0/go.mod h1:upnsH4Ju1YkqpLXC305eW3yDZ4NfnNbmQRCMWS58IKU=
+github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
+github.com/stretchr/objx v0.4.0/go.mod h1:YvHI0jy2hoMjB+UWwv71VJQ9isScKT/TqJzVSSt89Yw=
+github.com/stretchr/objx v0.5.0/go.mod h1:Yh+to48EsGEfYuaHDzXPcE3xhTkx73EhmCGUpEOglKo=
+github.com/stretchr/objx v0.5.2/go.mod h1:FRsXN1f5AsAjCGJKqEizvkpNtU+EGNCLh3NxZ/8L+MA=
+github.com/stretchr/testify v1.3.0/go.mod h1:M5WIy9Dh21IEIfnGCwXGc5bZfKNJtfHm1UVUgZn+9EI=
+github.com/stretchr/testify v1.7.1/go.mod h1:6Fq8oRcR53rry900zMqJjRRixrwX3KX962/h/Wwjteg=
+github.com/stretchr/testify v1.8.0/go.mod h1:yNjHg4UonilssWZ8iaSj1OCr/vHnekPRkoO+kdMU+MU=
+github.com/stretchr/testify v1.8.4/go.mod h1:sz/lmYIOXD/1dqDmKjjqLyZ2RngseejIcXlSw2iwfAo=
+github.com/stretchr/testify v1.10.0/go.mod h1:r2ic/lqez/lEtzL7wO/rwa5dbSLXVDPFyf8C91i36aY=
+github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=
+github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
+github.com/twitchyliquid64/golang-asm v0.15.1 h1:SU5vSMR7hnwNxj24w34ZyCi/FmDZTkS4MhqMhdFk5YI=
+github.com/twitchyliquid64/golang-asm v0.15.1/go.mod h1:a1lVb/DtPvCB8fslRZhAngC2+aY1QWCk3Cedj/Gdt08=
+github.com/ugorji/go/codec v1.3.1 h1:waO7eEiFDwidsBN6agj1vJQ4AG7lh2yqXyOXqhgQuyY=
+github.com/ugorji/go/codec v1.3.1/go.mod h1:pRBVtBSKl77K30Bv8R2P+cLSGaTtex6fsA2Wjqmfxj4=
+go.mongodb.org/mongo-driver/v2 v2.5.0 h1:yXUhImUjjAInNcpTcAlPHiT7bIXhshCTL3jVBkF3xaE=
+go.mongodb.org/mongo-driver/v2 v2.5.0/go.mod h1:yOI9kBsufol30iFsl1slpdq1I0eHPzybRWdyYUs8K/0=
+go.uber.org/mock v0.6.0 h1:hyF9dfmbgIX5EfOdasqLsWD6xqpNZlXblLB/Dbnwv3Y=
+go.uber.org/mock v0.6.0/go.mod h1:KiVJ4BqZJaMj4svdfmHM0AUx4NJYO8ZNpPnZn1Z+BBU=
+golang.org/x/arch v0.22.0 h1:c/Zle32i5ttqRXjdLyyHZESLD/bB90DCU1g9l/0YBDI=
+golang.org/x/arch v0.22.0/go.mod h1:dNHoOeKiyja7GTvF9NJS1l3Z2yntpQNzgrjh1cU103A=
+golang.org/x/crypto v0.48.0 h1:/VRzVqiRSggnhY7gNRxPauEQ5Drw9haKdM0jqfcCFts=
+golang.org/x/crypto v0.48.0/go.mod h1:r0kV5h3qnFPlQnBSrULhlsRfryS2pmewsg+XfMgkVos=
+golang.org/x/net v0.51.0 h1:94R/GTO7mt3/4wIKpcR5gkGmRLOuE/2hNGeWq/GBIFo=
+golang.org/x/net v0.51.0/go.mod h1:aamm+2QF5ogm02fjy5Bb7CQ0WMt1/WVM7FtyaTLlA9Y=
+golang.org/x/sys v0.6.0/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
+golang.org/x/sys v0.41.0 h1:Ivj+2Cp/ylzLiEU89QhWblYnOE9zerudt9Ftecq2C6k=
+golang.org/x/sys v0.41.0/go.mod h1:OgkHotnGiDImocRcuBABYBEXf8A9a87e/uXjp9XT3ks=
+golang.org/x/text v0.34.0 h1:oL/Qq0Kdaqxa1KbNeMKwQq0reLCCaFtqu2eNuSeNHbk=
+golang.org/x/text v0.34.0/go.mod h1:homfLqTYRFyVYemLBFl5GgL/DWEiH5wcsQ5gSh1yziA=
+google.golang.org/protobuf v1.36.10 h1:AYd7cD/uASjIL6Q9LiTjz8JLcrh/88q5UObnmY3aOOE=
+google.golang.org/protobuf v1.36.10/go.mod h1:HTf+CrKn2C3g5S8VImy6tdcUvCska2kB7j23XfzDpco=
+gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
+gopkg.in/yaml.v3 v3.0.0-20200313102051-9f266ea9e77c/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
+gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
+gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>internal/config/config.go</code></summary>
+<pre><code data-path="internal/config/config.go">package config
+
+import (
+	&quot;errors&quot;
+	&quot;io/fs&quot;
+	&quot;os&quot;
+	&quot;strconv&quot;
+
+	&quot;github.com/joho/godotenv&quot;
+)
+
+type Config struct {
+	Port string
+}
+
+func Load() (Config, error) {
+	if err := godotenv.Load(); err != nil &amp;&amp; !errors.Is(err, fs.ErrNotExist) {
+		return Config{}, errors.New(&quot;could not load .env; check file permissions and syntax&quot;)
+	}
+
+	cfg := Config{Port: os.Getenv(&quot;PORT&quot;)}
+	if cfg.Port == &quot;&quot; {
+		cfg.Port = &quot;8080&quot;
+	}
+	port, err := strconv.ParseUint(cfg.Port, 10, 16)
+	if err != nil || port == 0 {
+		return Config{}, errors.New(&quot;PORT must be an integer from 1 to 65535&quot;)
+	}
+
+	return cfg, nil
+}
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>internal/config/config_test.go</code></summary>
+<pre><code data-path="internal/config/config_test.go">package config
+
+import (
+	&quot;os&quot;
+	&quot;testing&quot;
+)
+
+func TestLoadPort(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv(&quot;PORT&quot;, &quot;&quot;)
+
+	cfg, err := Load()
+	if err != nil || cfg.Port != &quot;8080&quot; {
+		t.Fatalf(&quot;default config = %+v, err = %v&quot;, cfg, err)
+	}
+
+	if err := os.WriteFile(&quot;.env&quot;, []byte(&quot;PORT=8081\n&quot;), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Unsetenv(&quot;PORT&quot;); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = Load()
+	if err != nil || cfg.Port != &quot;8081&quot; {
+		t.Fatalf(&quot;.env config = %+v, err = %v&quot;, cfg, err)
+	}
+
+	t.Setenv(&quot;PORT&quot;, &quot;8082&quot;)
+	cfg, err = Load()
+	if err != nil || cfg.Port != &quot;8082&quot; {
+		t.Fatalf(&quot;environment config = %+v, err = %v&quot;, cfg, err)
+	}
+}
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>internal/routes/routes.go</code></summary>
+<pre><code data-path="internal/routes/routes.go">package routes
+
+import (
+	&quot;net/http&quot;
+
+	&quot;github.com/gin-gonic/gin&quot;
+)
+
+func New() *gin.Engine {
+	router := gin.New()
+
+	router.Use(gin.Recovery())
+
+	router.GET(&quot;/health&quot;, func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{&quot;status&quot;: &quot;ok&quot;})
+	})
+
+	return router
+}
+</code></pre></details>
+<h3>เริ่ม API จาก gin/</h3>
+<pre><code>Copy-Item .env.example .env
+go run ./cmd/api</code></pre>
+<p>ค่าเริ่มต้นของ <code>PORT</code> คือ 8080 และค่าที่ตั้งใน environment มีสิทธิ์เหนือค่าใน <code>.env</code></p>
+<h3>ลองเรียก API</h3><pre><code>curl.exe -i http://127.0.0.1:8080/health</code></pre><h3>ผลลัพธ์ที่คาดหวัง</h3><pre><code>200 OK
+{"status":"ok"}</code></pre><aside class="practice"><h3>โจทย์ฝึก</h3><p>เปลี่ยน PORT ใน .env เป็น 8081 รีสตาร์ตแอป แล้วเรียก /health ที่พอร์ตใหม่</p></aside></section>
+<section id="create"><h2>3. เชื่อม PostgreSQL และสร้าง Todo</h2><p>ติดตามคำขอตั้งแต่ <code>ShouldBindJSON</code> ที่ handler ไปถึง service ที่ตัดช่องว่างใน <code>title</code> และ repository ที่ใช้ <code>INSERT … RETURNING</code> ค่า <code>$1</code> และ <code>$2</code> ถูกส่งแยกจากข้อความ SQL</p><h3>โค้ดที่ใช้ในบทนี้</h3><pre><code>repository := repositories.NewTodoRepository(pool)
+service := services.NewTodoService(repository)
+handler := handlers.NewTodoHandler(service)
+router := routes.New(handler)</code></pre><h3>เพิ่มหรือแก้ไฟล์</h3>
+<p data-remove="internal/config/config_test.go">ลบ <code>internal/config/config_test.go</code> ของบท Health Check เพราะแบบทดสอบเดิมยังไม่ได้ตั้งค่า DATABASE_URL</p>
+<details class="file"><summary>แก้ <code>.env.example</code></summary>
+<pre><code data-path=".env.example">PORT=8080
+DATABASE_URL=postgres://todo:todo@127.0.0.1:5432/todo?sslmode=disable
+</code></pre></details>
+<details class="file"><summary>แก้ <code>cmd/api/main.go</code></summary>
+<pre><code data-path="cmd/api/main.go">package main
+
+import (
+	&quot;context&quot;
+	&quot;log&quot;
+
+	&quot;example.com/gin-course/todo/internal/config&quot;
+	&quot;example.com/gin-course/todo/internal/database&quot;
+	&quot;example.com/gin-course/todo/internal/handlers&quot;
+	&quot;example.com/gin-course/todo/internal/repositories&quot;
+	&quot;example.com/gin-course/todo/internal/routes&quot;
+	&quot;example.com/gin-course/todo/internal/services&quot;
+)
+
+func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+
+	pool, err := database.Open(context.Background(), cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	repository := repositories.NewTodoRepository(pool)
+	service := services.NewTodoService(repository)
+	handler := handlers.NewTodoHandler(service)
+	router := routes.New(handler)
+	return router.Run(&quot;127.0.0.1:&quot; + cfg.Port)
+}
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>compose.yaml</code></summary>
+<pre><code data-path="compose.yaml">services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: todo
+      POSTGRES_USER: todo
+      POSTGRES_PASSWORD: todo
+    ports:
+      - &quot;127.0.0.1:5432:5432&quot;
+    volumes:
+      - todo-data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: [&quot;CMD-SHELL&quot;, &quot;pg_isready -h 127.0.0.1 -U todo -d todo&quot;]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  todo-data:
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>db/init.sql</code></summary>
+<pre><code data-path="db/init.sql">CREATE TABLE IF NOT EXISTS todos (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    title TEXT NOT NULL,
+    completed BOOLEAN NOT NULL DEFAULT FALSE
+);
+</code></pre></details>
+<details class="file"><summary>แก้ <code>go.mod</code></summary>
+<pre><code data-path="go.mod">module example.com/gin-course/todo
+
+go 1.25.0
+
+require (
+	github.com/gin-gonic/gin v1.12.0
+	github.com/jackc/pgx/v5 v5.7.2
+	github.com/joho/godotenv v1.5.1
+)
+
+require (
+	github.com/bytedance/gopkg v0.1.3 // indirect
+	github.com/bytedance/sonic v1.15.0 // indirect
+	github.com/bytedance/sonic/loader v0.5.0 // indirect
+	github.com/cloudwego/base64x v0.1.6 // indirect
+	github.com/gabriel-vasile/mimetype v1.4.12 // indirect
+	github.com/gin-contrib/sse v1.1.0 // indirect
+	github.com/go-playground/locales v0.14.1 // indirect
+	github.com/go-playground/universal-translator v0.18.1 // indirect
+	github.com/go-playground/validator/v10 v10.30.1 // indirect
+	github.com/goccy/go-json v0.10.5 // indirect
+	github.com/goccy/go-yaml v1.19.2 // indirect
+	github.com/jackc/pgpassfile v1.0.0 // indirect
+	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
+	github.com/jackc/puddle/v2 v2.2.2 // indirect
+	github.com/json-iterator/go v1.1.12 // indirect
+	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
+	github.com/leodido/go-urn v1.4.0 // indirect
+	github.com/mattn/go-isatty v0.0.20 // indirect
+	github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd // indirect
+	github.com/modern-go/reflect2 v1.0.2 // indirect
+	github.com/pelletier/go-toml/v2 v2.2.4 // indirect
+	github.com/quic-go/qpack v0.6.0 // indirect
+	github.com/quic-go/quic-go v0.59.0 // indirect
+	github.com/twitchyliquid64/golang-asm v0.15.1 // indirect
+	github.com/ugorji/go/codec v1.3.1 // indirect
+	go.mongodb.org/mongo-driver/v2 v2.5.0 // indirect
+	golang.org/x/arch v0.22.0 // indirect
+	golang.org/x/crypto v0.48.0 // indirect
+	golang.org/x/net v0.51.0 // indirect
+	golang.org/x/sync v0.19.0 // indirect
+	golang.org/x/sys v0.41.0 // indirect
+	golang.org/x/text v0.34.0 // indirect
+	google.golang.org/protobuf v1.36.10 // indirect
+)
+</code></pre></details>
+<details class="file"><summary>แก้ <code>go.sum</code></summary>
+<pre><code data-path="go.sum">github.com/bytedance/gopkg v0.1.3 h1:TPBSwH8RsouGCBcMBktLt1AymVo2TVsBVCY4b6TnZ/M=
+github.com/bytedance/gopkg v0.1.3/go.mod h1:576VvJ+eJgyCzdjS+c4+77QF3p7ubbtiKARP3TxducM=
+github.com/bytedance/sonic v1.15.0 h1:/PXeWFaR5ElNcVE84U0dOHjiMHQOwNIx3K4ymzh/uSE=
+github.com/bytedance/sonic v1.15.0/go.mod h1:tFkWrPz0/CUCLEF4ri4UkHekCIcdnkqXw9VduqpJh0k=
+github.com/bytedance/sonic/loader v0.5.0 h1:gXH3KVnatgY7loH5/TkeVyXPfESoqSBSBEiDd5VjlgE=
+github.com/bytedance/sonic/loader v0.5.0/go.mod h1:AR4NYCk5DdzZizZ5djGqQ92eEhCCcdf5x77udYiSJRo=
+github.com/cloudwego/base64x v0.1.6 h1:t11wG9AECkCDk5fMSoxmufanudBtJ+/HemLstXDLI2M=
+github.com/cloudwego/base64x v0.1.6/go.mod h1:OFcloc187FXDaYHvrNIjxSe8ncn0OOM8gEHfghB2IPU=
+github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
+github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
+github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
+github.com/gabriel-vasile/mimetype v1.4.12 h1:e9hWvmLYvtp846tLHam2o++qitpguFiYCKbn0w9jyqw=
+github.com/gabriel-vasile/mimetype v1.4.12/go.mod h1:d+9Oxyo1wTzWdyVUPMmXFvp4F9tea18J8ufA774AB3s=
+github.com/gin-contrib/sse v1.1.0 h1:n0w2GMuUpWDVp7qSpvze6fAu9iRxJY4Hmj6AmBOU05w=
+github.com/gin-contrib/sse v1.1.0/go.mod h1:hxRZ5gVpWMT7Z0B0gSNYqqsSCNIJMjzvm6fqCz9vjwM=
+github.com/gin-gonic/gin v1.12.0 h1:b3YAbrZtnf8N//yjKeU2+MQsh2mY5htkZidOM7O0wG8=
+github.com/gin-gonic/gin v1.12.0/go.mod h1:VxccKfsSllpKshkBWgVgRniFFAzFb9csfngsqANjnLc=
+github.com/go-playground/assert/v2 v2.2.0 h1:JvknZsQTYeFEAhQwI4qEt9cyV5ONwRHC+lYKSsYSR8s=
+github.com/go-playground/assert/v2 v2.2.0/go.mod h1:VDjEfimB/XKnb+ZQfWdccd7VUvScMdVu0Titje2rxJ4=
+github.com/go-playground/locales v0.14.1 h1:EWaQ/wswjilfKLTECiXz7Rh+3BjFhfDFKv/oXslEjJA=
+github.com/go-playground/locales v0.14.1/go.mod h1:hxrqLVvrK65+Rwrd5Fc6F2O76J/NuW9t0sjnWqG1slY=
+github.com/go-playground/universal-translator v0.18.1 h1:Bcnm0ZwsGyWbCzImXv+pAJnYK9S473LQFuzCbDbfSFY=
+github.com/go-playground/universal-translator v0.18.1/go.mod h1:xekY+UJKNuX9WP91TpwSH2VMlDf28Uj24BCp08ZFTUY=
+github.com/go-playground/validator/v10 v10.30.1 h1:f3zDSN/zOma+w6+1Wswgd9fLkdwy06ntQJp0BBvFG0w=
+github.com/go-playground/validator/v10 v10.30.1/go.mod h1:oSuBIQzuJxL//3MelwSLD5hc2Tu889bF0Idm9Dg26cM=
+github.com/goccy/go-json v0.10.5 h1:Fq85nIqj+gXn/S5ahsiTlK3TmC85qgirsdTP/+DeaC4=
+github.com/goccy/go-json v0.10.5/go.mod h1:oq7eo15ShAhp70Anwd5lgX2pLfOS3QCiwU/PULtXL6M=
+github.com/goccy/go-yaml v1.19.2 h1:PmFC1S6h8ljIz6gMRBopkjP1TVT7xuwrButHID66PoM=
+github.com/goccy/go-yaml v1.19.2/go.mod h1:XBurs7gK8ATbW4ZPGKgcbrY1Br56PdM69F7LkFRi1kA=
+github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=
+github.com/google/go-cmp v0.7.0/go.mod h1:pXiqmnSA92OHEEa9HXL2W4E7lf9JzCmGVUdgjX3N/iU=
+github.com/google/gofuzz v1.0.0/go.mod h1:dBl0BpW6vV/+mYPU4Po3pmUjxk6FQPldtuIdl/M65Eg=
+github.com/jackc/pgpassfile v1.0.0 h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM=
+github.com/jackc/pgpassfile v1.0.0/go.mod h1:CEx0iS5ambNFdcRtxPj5JhEz+xB6uRky5eyVu/W2HEg=
+github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 h1:iCEnooe7UlwOQYpKFhBabPMi4aNAfoODPEFNiAnClxo=
+github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761/go.mod h1:5TJZWKEWniPve33vlWYSoGYefn3gLQRzjfDlhSJ9ZKM=
+github.com/jackc/pgx/v5 v5.7.2 h1:mLoDLV6sonKlvjIEsV56SkWNCnuNv531l94GaIzO+XI=
+github.com/jackc/pgx/v5 v5.7.2/go.mod h1:ncY89UGWxg82EykZUwSpUKEfccBGGYq1xjrOpsbsfGQ=
+github.com/jackc/puddle/v2 v2.2.2 h1:PR8nw+E/1w0GLuRFSmiioY6UooMp6KJv0/61nB7icHo=
+github.com/jackc/puddle/v2 v2.2.2/go.mod h1:vriiEXHvEE654aYKXXjOvZM39qJ0q+azkZFrfEOc3H4=
+github.com/joho/godotenv v1.5.1 h1:7eLL/+HRGLY0ldzfGMeQkb7vMd0as4CfYvUVzLqw0N0=
+github.com/joho/godotenv v1.5.1/go.mod h1:f4LDr5Voq0i2e/R5DDNOoa2zzDfwtkZa6DnEwAbqwq4=
+github.com/json-iterator/go v1.1.12 h1:PV8peI4a0ysnczrg+LtxykD8LfKY9ML6u2jnxaEnrnM=
+github.com/json-iterator/go v1.1.12/go.mod h1:e30LSqwooZae/UwlEbR2852Gd8hjQvJoHmT4TnhNGBo=
+github.com/klauspost/cpuid/v2 v2.3.0 h1:S4CRMLnYUhGeDFDqkGriYKdfoFlDnMtqTiI/sFzhA9Y=
+github.com/klauspost/cpuid/v2 v2.3.0/go.mod h1:hqwkgyIinND0mEev00jJYCxPNVRVXFQeu1XKlok6oO0=
+github.com/leodido/go-urn v1.4.0 h1:WT9HwE9SGECu3lg4d/dIA+jxlljEa1/ffXKmRjqdmIQ=
+github.com/leodido/go-urn v1.4.0/go.mod h1:bvxc+MVxLKB4z00jd1z+Dvzr47oO32F/QSNjSBOlFxI=
+github.com/mattn/go-isatty v0.0.20 h1:xfD0iDuEKnDkl03q4limB+vH+GxLEtL/jb4xVJSWWEY=
+github.com/mattn/go-isatty v0.0.20/go.mod h1:W+V8PltTTMOvKvAeJH7IuucS94S2C6jfK/D7dTCTo3Y=
+github.com/modern-go/concurrent v0.0.0-20180228061459-e0a39a4cb421/go.mod h1:6dJC0mAP4ikYIbvyc7fijjWJddQyLn8Ig3JB5CqoB9Q=
+github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd h1:TRLaZ9cD/w8PVh93nsPXa1VrQ6jlwL5oN8l14QlcNfg=
+github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd/go.mod h1:6dJC0mAP4ikYIbvyc7fijjWJddQyLn8Ig3JB5CqoB9Q=
+github.com/modern-go/reflect2 v1.0.2 h1:xBagoLtFs94CBntxluKeaWgTMpvLxC4ur3nMaC9Gz0M=
+github.com/modern-go/reflect2 v1.0.2/go.mod h1:yWuevngMOJpCy52FWWMvUC8ws7m/LJsjYzDa0/r8luk=
+github.com/pelletier/go-toml/v2 v2.2.4 h1:mye9XuhQ6gvn5h28+VilKrrPoQVanw5PMw/TB0t5Ec4=
+github.com/pelletier/go-toml/v2 v2.2.4/go.mod h1:2gIqNv+qfxSVS7cM2xJQKtLSTLUE9V8t9Stt+h56mCY=
+github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
+github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
+github.com/quic-go/qpack v0.6.0 h1:g7W+BMYynC1LbYLSqRt8PBg5Tgwxn214ZZR34VIOjz8=
+github.com/quic-go/qpack v0.6.0/go.mod h1:lUpLKChi8njB4ty2bFLX2x4gzDqXwUpaO1DP9qMDZII=
+github.com/quic-go/quic-go v0.59.0 h1:OLJkp1Mlm/aS7dpKgTc6cnpynnD2Xg7C1pwL6vy/SAw=
+github.com/quic-go/quic-go v0.59.0/go.mod h1:upnsH4Ju1YkqpLXC305eW3yDZ4NfnNbmQRCMWS58IKU=
+github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
+github.com/stretchr/objx v0.4.0/go.mod h1:YvHI0jy2hoMjB+UWwv71VJQ9isScKT/TqJzVSSt89Yw=
+github.com/stretchr/objx v0.5.0/go.mod h1:Yh+to48EsGEfYuaHDzXPcE3xhTkx73EhmCGUpEOglKo=
+github.com/stretchr/objx v0.5.2/go.mod h1:FRsXN1f5AsAjCGJKqEizvkpNtU+EGNCLh3NxZ/8L+MA=
+github.com/stretchr/testify v1.3.0/go.mod h1:M5WIy9Dh21IEIfnGCwXGc5bZfKNJtfHm1UVUgZn+9EI=
+github.com/stretchr/testify v1.7.0/go.mod h1:6Fq8oRcR53rry900zMqJjRRixrwX3KX962/h/Wwjteg=
+github.com/stretchr/testify v1.7.1/go.mod h1:6Fq8oRcR53rry900zMqJjRRixrwX3KX962/h/Wwjteg=
+github.com/stretchr/testify v1.8.0/go.mod h1:yNjHg4UonilssWZ8iaSj1OCr/vHnekPRkoO+kdMU+MU=
+github.com/stretchr/testify v1.8.4/go.mod h1:sz/lmYIOXD/1dqDmKjjqLyZ2RngseejIcXlSw2iwfAo=
+github.com/stretchr/testify v1.10.0/go.mod h1:r2ic/lqez/lEtzL7wO/rwa5dbSLXVDPFyf8C91i36aY=
+github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=
+github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
+github.com/twitchyliquid64/golang-asm v0.15.1 h1:SU5vSMR7hnwNxj24w34ZyCi/FmDZTkS4MhqMhdFk5YI=
+github.com/twitchyliquid64/golang-asm v0.15.1/go.mod h1:a1lVb/DtPvCB8fslRZhAngC2+aY1QWCk3Cedj/Gdt08=
+github.com/ugorji/go/codec v1.3.1 h1:waO7eEiFDwidsBN6agj1vJQ4AG7lh2yqXyOXqhgQuyY=
+github.com/ugorji/go/codec v1.3.1/go.mod h1:pRBVtBSKl77K30Bv8R2P+cLSGaTtex6fsA2Wjqmfxj4=
+go.mongodb.org/mongo-driver/v2 v2.5.0 h1:yXUhImUjjAInNcpTcAlPHiT7bIXhshCTL3jVBkF3xaE=
+go.mongodb.org/mongo-driver/v2 v2.5.0/go.mod h1:yOI9kBsufol30iFsl1slpdq1I0eHPzybRWdyYUs8K/0=
+go.uber.org/mock v0.6.0 h1:hyF9dfmbgIX5EfOdasqLsWD6xqpNZlXblLB/Dbnwv3Y=
+go.uber.org/mock v0.6.0/go.mod h1:KiVJ4BqZJaMj4svdfmHM0AUx4NJYO8ZNpPnZn1Z+BBU=
+golang.org/x/arch v0.22.0 h1:c/Zle32i5ttqRXjdLyyHZESLD/bB90DCU1g9l/0YBDI=
+golang.org/x/arch v0.22.0/go.mod h1:dNHoOeKiyja7GTvF9NJS1l3Z2yntpQNzgrjh1cU103A=
+golang.org/x/crypto v0.48.0 h1:/VRzVqiRSggnhY7gNRxPauEQ5Drw9haKdM0jqfcCFts=
+golang.org/x/crypto v0.48.0/go.mod h1:r0kV5h3qnFPlQnBSrULhlsRfryS2pmewsg+XfMgkVos=
+golang.org/x/net v0.51.0 h1:94R/GTO7mt3/4wIKpcR5gkGmRLOuE/2hNGeWq/GBIFo=
+golang.org/x/net v0.51.0/go.mod h1:aamm+2QF5ogm02fjy5Bb7CQ0WMt1/WVM7FtyaTLlA9Y=
+golang.org/x/sync v0.19.0 h1:vV+1eWNmZ5geRlYjzm2adRgW2/mcpevXNg50YZtPCE4=
+golang.org/x/sync v0.19.0/go.mod h1:9KTHXmSnoGruLpwFjVSX0lNNA75CykiMECbovNTZqGI=
+golang.org/x/sys v0.6.0/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
+golang.org/x/sys v0.41.0 h1:Ivj+2Cp/ylzLiEU89QhWblYnOE9zerudt9Ftecq2C6k=
+golang.org/x/sys v0.41.0/go.mod h1:OgkHotnGiDImocRcuBABYBEXf8A9a87e/uXjp9XT3ks=
+golang.org/x/text v0.34.0 h1:oL/Qq0Kdaqxa1KbNeMKwQq0reLCCaFtqu2eNuSeNHbk=
+golang.org/x/text v0.34.0/go.mod h1:homfLqTYRFyVYemLBFl5GgL/DWEiH5wcsQ5gSh1yziA=
+google.golang.org/protobuf v1.36.10 h1:AYd7cD/uASjIL6Q9LiTjz8JLcrh/88q5UObnmY3aOOE=
+google.golang.org/protobuf v1.36.10/go.mod h1:HTf+CrKn2C3g5S8VImy6tdcUvCska2kB7j23XfzDpco=
+gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
+gopkg.in/yaml.v3 v3.0.0-20200313102051-9f266ea9e77c/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
+gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
+gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
+</code></pre></details>
+<details class="file"><summary>แก้ <code>internal/config/config.go</code></summary>
+<pre><code data-path="internal/config/config.go">package config
+
+import (
+	&quot;errors&quot;
+	&quot;io/fs&quot;
+	&quot;os&quot;
+	&quot;strconv&quot;
+	&quot;strings&quot;
+
+	&quot;github.com/joho/godotenv&quot;
+)
+
+type Config struct {
+	Port        string
+	DatabaseURL string
+}
+
+func Load() (Config, error) {
+	if err := godotenv.Load(); err != nil &amp;&amp; !errors.Is(err, fs.ErrNotExist) {
+		return Config{}, errors.New(&quot;could not load .env; check file permissions and syntax&quot;)
+	}
+
+	cfg := Config{Port: os.Getenv(&quot;PORT&quot;)}
+	if cfg.Port == &quot;&quot; {
+		cfg.Port = &quot;8080&quot;
+	}
+	port, err := strconv.ParseUint(cfg.Port, 10, 16)
+	if err != nil || port == 0 {
+		return Config{}, errors.New(&quot;PORT must be an integer from 1 to 65535&quot;)
+	}
+
+	cfg.DatabaseURL = strings.TrimSpace(os.Getenv(&quot;DATABASE_URL&quot;))
+	if cfg.DatabaseURL == &quot;&quot; {
+		return Config{}, errors.New(&quot;DATABASE_URL is required&quot;)
+	}
+	return cfg, nil
+}
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>internal/database/db.go</code></summary>
+<pre><code data-path="internal/database/db.go">package database
+
+import (
+	&quot;context&quot;
+	&quot;errors&quot;
+	&quot;time&quot;
+
+	&quot;github.com/jackc/pgx/v5/pgxpool&quot;
+)
+
+func Open(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	pool, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		return nil, errors.New(&quot;could not configure PostgreSQL; check DATABASE_URL&quot;)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, errors.New(&quot;could not connect to PostgreSQL; check DATABASE_URL and database availability&quot;)
+	}
+	return pool, nil
+}
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>internal/handlers/todo_handler.go</code></summary>
+<pre><code data-path="internal/handlers/todo_handler.go">package handlers
+
+import (
+	&quot;errors&quot;
+	&quot;net/http&quot;
+
+	&quot;github.com/gin-gonic/gin&quot;
+
+	&quot;example.com/gin-course/todo/internal/services&quot;
+)
+
+type TodoHandler struct {
+	service *services.TodoService
+}
+
+type todoInput struct {
+	Title     string `json:&quot;title&quot;`
+	Completed *bool  `json:&quot;completed&quot;`
+}
+
+func NewTodoHandler(service *services.TodoService) *TodoHandler {
+	return &amp;TodoHandler{service: service}
+}
+
+func (h *TodoHandler) Create(c *gin.Context) {
+	var input todoInput
+	if err := c.ShouldBindJSON(&amp;input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{&quot;error&quot;: &quot;invalid JSON body&quot;})
+		return
+	}
+
+	completed := false
+	if input.Completed != nil {
+		completed = *input.Completed
+	}
+
+	todo, err := h.service.Create(c.Request.Context(), input.Title, completed)
+	if err != nil {
+		writeTodoError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, todo)
+}
+
+func writeTodoError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, services.ErrInvalidTitle):
+		c.JSON(http.StatusBadRequest, gin.H{&quot;error&quot;: err.Error()})
+
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{&quot;error&quot;: &quot;database operation failed&quot;})
+	}
+}
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>internal/models/todo.go</code></summary>
+<pre><code data-path="internal/models/todo.go">package models
+
+type Todo struct {
+	ID        int64  `json:&quot;id&quot;`
+	Title     string `json:&quot;title&quot;`
+	Completed bool   `json:&quot;completed&quot;`
+}
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>internal/repositories/todo_repository.go</code></summary>
+<pre><code data-path="internal/repositories/todo_repository.go">package repositories
+
+import (
+	&quot;context&quot;
+
+	&quot;github.com/jackc/pgx/v5/pgxpool&quot;
+
+	&quot;example.com/gin-course/todo/internal/models&quot;
+)
+
+type TodoRepository struct {
+	pool *pgxpool.Pool
+}
+
+func NewTodoRepository(pool *pgxpool.Pool) *TodoRepository {
+	return &amp;TodoRepository{pool: pool}
+}
+
+func (r *TodoRepository) Create(ctx context.Context, title string, completed bool) (models.Todo, error) {
+	const query = `INSERT INTO todos (title, completed) VALUES ($1, $2) RETURNING id, title, completed`
+	var todo models.Todo
+	err := r.pool.QueryRow(ctx, query, title, completed).Scan(&amp;todo.ID, &amp;todo.Title, &amp;todo.Completed)
+	return todo, err
+}
+</code></pre></details>
+<details class="file"><summary>แก้ <code>internal/routes/routes.go</code></summary>
+<pre><code data-path="internal/routes/routes.go">package routes
+
+import (
+	&quot;net/http&quot;
+
+	&quot;github.com/gin-gonic/gin&quot;
+
+	&quot;example.com/gin-course/todo/internal/handlers&quot;
+)
+
+func New(handler *handlers.TodoHandler) *gin.Engine {
+	router := gin.New()
+
+	router.Use(gin.Recovery())
+
+	router.GET(&quot;/health&quot;, func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{&quot;status&quot;: &quot;ok&quot;})
+	})
+
+	todos := router.Group(&quot;/todos&quot;)
+	todos.POST(&quot;&quot;, handler.Create)
+
+	return router
+}
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>internal/services/todo_service.go</code></summary>
+<pre><code data-path="internal/services/todo_service.go">package services
+
+import (
+	&quot;context&quot;
+	&quot;errors&quot;
+	&quot;strings&quot;
+
+	&quot;example.com/gin-course/todo/internal/models&quot;
+)
+
+var ErrInvalidTitle = errors.New(&quot;title must contain text&quot;)
+
+type TodoRepository interface {
+	Create(ctx context.Context, title string, completed bool) (models.Todo, error)
+}
+
+type TodoService struct {
+	repository TodoRepository
+}
+
+func NewTodoService(repository TodoRepository) *TodoService {
+	return &amp;TodoService{repository: repository}
+}
+
+func (s *TodoService) Create(ctx context.Context, title string, completed bool) (models.Todo, error) {
+	title = strings.TrimSpace(title)
+	if title == &quot;&quot; {
+		return models.Todo{}, ErrInvalidTitle
+	}
+	return s.repository.Create(ctx, title, completed)
+}
+</code></pre></details>
+<h3>เปิด PostgreSQL และเริ่ม API</h3>
+<p>เพิ่มบรรทัด <code>DATABASE_URL</code> จาก <code>.env.example</code> ลงใน <code>.env</code> เดิม เพื่อเก็บการตั้งค่าพอร์ตไว้ ตัวอย่าง curl ใช้พอร์ต 8080</p>
+<pre><code>docker compose up -d --wait
+go run ./cmd/api</code></pre>
+<p>Compose สร้างตารางเมื่อสร้าง volume ครั้งแรก หากใช้ PostgreSQL ที่มีอยู่ ให้ตั้ง <code>DATABASE_URL</code> ให้ตรงกับฐานข้อมูล แล้วรัน SQL ก่อนเปิด API</p>
+<pre><code>psql "postgres://USER:PASSWORD@127.0.0.1:5432/DBNAME" -f db/init.sql</code></pre>
+<p>จด ID ที่ได้จาก <code>POST</code> เพื่อใช้ในบท Read, Update และ Delete ตัวอย่างใช้ ID <code>1</code> จากฐานข้อมูลใหม่</p>
+<h3>ลองเรียก API</h3><pre><code>'{"title":"Learn Gin"}' | curl.exe -i -H "Content-Type: application/json" --data-binary "@-" http://127.0.0.1:8080/todos</code></pre><h3>ผลลัพธ์ที่คาดหวัง</h3><pre><code>201 Created
+{"id":1,"title":"Learn Gin","completed":false}</code></pre><aside class="practice"><h3>โจทย์ฝึก</h3><p>ลองส่ง title ที่มีแต่ช่องว่างแล้วตรวจว่าได้ 400 และลองส่งชื่อที่มีเครื่องหมายอัญประกาศเดี่ยวเพื่อดูว่าจัดเก็บได้</p></aside></section>
+<section id="read"><h2>4. อ่านรายการและอ่านตาม ID</h2><p><code>List</code> ใช้ <code>ORDER BY id</code> และสร้าง slice ว่างไว้เพื่อให้ JSON เป็น <code>[]</code> ส่วน <code>Get</code> ตรวจ path parameter ก่อนเรียกฐานข้อมูล แล้วแปลง <code>pgx.ErrNoRows</code> เป็นข้อผิดพลาดที่ handler ตอบ <code>404</code> ได้</p><h3>โค้ดที่ใช้ในบทนี้</h3><pre><code>todos.GET("", handler.List)
+todos.GET("/:id", handler.Get)</code></pre><h3>เพิ่มหรือแก้ไฟล์</h3>
+<details class="file"><summary>แก้ <code>internal/handlers/todo_handler.go</code></summary>
+<pre><code data-path="internal/handlers/todo_handler.go">package handlers
+
+import (
+	&quot;errors&quot;
+	&quot;net/http&quot;
+	&quot;strconv&quot;
+
+	&quot;github.com/gin-gonic/gin&quot;
+
+	&quot;example.com/gin-course/todo/internal/models&quot;
+	&quot;example.com/gin-course/todo/internal/services&quot;
+)
+
+type TodoHandler struct {
+	service *services.TodoService
+}
+
+type todoInput struct {
+	Title     string `json:&quot;title&quot;`
+	Completed *bool  `json:&quot;completed&quot;`
+}
+
+func NewTodoHandler(service *services.TodoService) *TodoHandler {
+	return &amp;TodoHandler{service: service}
+}
+
+func (h *TodoHandler) Create(c *gin.Context) {
+	var input todoInput
+	if err := c.ShouldBindJSON(&amp;input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{&quot;error&quot;: &quot;invalid JSON body&quot;})
+		return
+	}
+
+	completed := false
+	if input.Completed != nil {
+		completed = *input.Completed
+	}
+
+	todo, err := h.service.Create(c.Request.Context(), input.Title, completed)
+	if err != nil {
+		writeTodoError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, todo)
+}
+
+func (h *TodoHandler) List(c *gin.Context) {
+	todos, err := h.service.List(c.Request.Context())
+	if err != nil {
+		writeTodoError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, todos)
+}
+
+func (h *TodoHandler) Get(c *gin.Context) {
+	id, ok := readID(c)
+	if !ok {
+		return
+	}
+
+	todo, err := h.service.Get(c.Request.Context(), id)
+	if err != nil {
+		writeTodoError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, todo)
+}
+
+func readID(c *gin.Context) (int64, bool) {
+	id, err := strconv.ParseInt(c.Param(&quot;id&quot;), 10, 64)
+	if err != nil || id &lt;= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{&quot;error&quot;: &quot;id must be a positive integer&quot;})
+		return 0, false
+	}
+	return id, true
+}
+
+func writeTodoError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, services.ErrInvalidTitle):
+		c.JSON(http.StatusBadRequest, gin.H{&quot;error&quot;: err.Error()})
+	case errors.Is(err, models.ErrTodoNotFound):
+		c.JSON(http.StatusNotFound, gin.H{&quot;error&quot;: err.Error()})
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{&quot;error&quot;: &quot;database operation failed&quot;})
+	}
+}
+</code></pre></details>
+<details class="file"><summary>แก้ <code>internal/models/todo.go</code></summary>
+<pre><code data-path="internal/models/todo.go">package models
+
+import &quot;errors&quot;
+
+type Todo struct {
+	ID        int64  `json:&quot;id&quot;`
+	Title     string `json:&quot;title&quot;`
+	Completed bool   `json:&quot;completed&quot;`
+}
+
+// ErrTodoNotFound is returned when there is no Todo for the supplied ID.
+var ErrTodoNotFound = errors.New(&quot;todo not found&quot;)
+</code></pre></details>
+<details class="file"><summary>แก้ <code>internal/repositories/todo_repository.go</code></summary>
+<pre><code data-path="internal/repositories/todo_repository.go">package repositories
+
+import (
+	&quot;context&quot;
+	&quot;errors&quot;
+
+	&quot;github.com/jackc/pgx/v5&quot;
+	&quot;github.com/jackc/pgx/v5/pgxpool&quot;
+
+	&quot;example.com/gin-course/todo/internal/models&quot;
+)
+
+type TodoRepository struct {
+	pool *pgxpool.Pool
+}
+
+func NewTodoRepository(pool *pgxpool.Pool) *TodoRepository {
+	return &amp;TodoRepository{pool: pool}
+}
+
+func (r *TodoRepository) Create(ctx context.Context, title string, completed bool) (models.Todo, error) {
+	const query = `INSERT INTO todos (title, completed) VALUES ($1, $2) RETURNING id, title, completed`
+	var todo models.Todo
+	err := r.pool.QueryRow(ctx, query, title, completed).Scan(&amp;todo.ID, &amp;todo.Title, &amp;todo.Completed)
+	return todo, err
+}
+
+func (r *TodoRepository) List(ctx context.Context) ([]models.Todo, error) {
+	const query = `SELECT id, title, completed FROM todos ORDER BY id`
+	rows, err := r.pool.Query(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	todos := make([]models.Todo, 0)
+	for rows.Next() {
+		var todo models.Todo
+		if err := rows.Scan(&amp;todo.ID, &amp;todo.Title, &amp;todo.Completed); err != nil {
+			return nil, err
+		}
+		todos = append(todos, todo)
+	}
+	return todos, rows.Err()
+}
+
+func (r *TodoRepository) Get(ctx context.Context, id int64) (models.Todo, error) {
+	const query = `SELECT id, title, completed FROM todos WHERE id = $1`
+	var todo models.Todo
+	err := r.pool.QueryRow(ctx, query, id).Scan(&amp;todo.ID, &amp;todo.Title, &amp;todo.Completed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Todo{}, models.ErrTodoNotFound
+	}
+	return todo, err
+}
+</code></pre></details>
+<details class="file"><summary>แก้ <code>internal/routes/routes.go</code></summary>
+<pre><code data-path="internal/routes/routes.go">package routes
+
+import (
+	&quot;net/http&quot;
+
+	&quot;github.com/gin-gonic/gin&quot;
+
+	&quot;example.com/gin-course/todo/internal/handlers&quot;
+)
+
+func New(handler *handlers.TodoHandler) *gin.Engine {
+	router := gin.New()
+
+	router.Use(gin.Recovery())
+
+	router.GET(&quot;/health&quot;, func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{&quot;status&quot;: &quot;ok&quot;})
+	})
+
+	todos := router.Group(&quot;/todos&quot;)
+	todos.POST(&quot;&quot;, handler.Create)
+	todos.GET(&quot;&quot;, handler.List)
+	todos.GET(&quot;/:id&quot;, handler.Get)
+
+	return router
+}
+</code></pre></details>
+<details class="file"><summary>แก้ <code>internal/services/todo_service.go</code></summary>
+<pre><code data-path="internal/services/todo_service.go">package services
+
+import (
+	&quot;context&quot;
+	&quot;errors&quot;
+	&quot;strings&quot;
+
+	&quot;example.com/gin-course/todo/internal/models&quot;
+)
+
+var ErrInvalidTitle = errors.New(&quot;title must contain text&quot;)
+
+type TodoRepository interface {
+	Create(ctx context.Context, title string, completed bool) (models.Todo, error)
+	List(ctx context.Context) ([]models.Todo, error)
+	Get(ctx context.Context, id int64) (models.Todo, error)
+}
+
+type TodoService struct {
+	repository TodoRepository
+}
+
+func NewTodoService(repository TodoRepository) *TodoService {
+	return &amp;TodoService{repository: repository}
+}
+
+func (s *TodoService) Create(ctx context.Context, title string, completed bool) (models.Todo, error) {
+	title = strings.TrimSpace(title)
+	if title == &quot;&quot; {
+		return models.Todo{}, ErrInvalidTitle
+	}
+	return s.repository.Create(ctx, title, completed)
+}
+
+func (s *TodoService) List(ctx context.Context) ([]models.Todo, error) {
+	return s.repository.List(ctx)
+}
+
+func (s *TodoService) Get(ctx context.Context, id int64) (models.Todo, error) {
+	return s.repository.Get(ctx, id)
+}
+</code></pre></details>
+<p>เริ่ม API อีกครั้งด้วย <code>go run ./cmd/api</code> จาก <code>gin/</code></p>
+<h3>ลองเรียก API</h3><pre><code>curl.exe -i http://127.0.0.1:8080/todos
+curl.exe -i http://127.0.0.1:8080/todos/1</code></pre><h3>ผลลัพธ์ที่คาดหวัง</h3><pre><code>200 OK
+[{"id":1,"title":"Learn Gin","completed":false}]
+
+200 OK
+{"id":1,"title":"Learn Gin","completed":false}</code></pre><aside class="practice"><h3>โจทย์ฝึก</h3><p>ลองอ่านรายการก่อนสร้าง Todo แล้วทดสอบ /todos/abc เทียบกับ ID ที่เป็นตัวเลขแต่ไม่มีในฐานข้อมูล</p></aside></section>
+<section id="update"><h2>5. แก้ไข Todo ด้วย PUT</h2><p>ใช้ <code>*bool</code> ใน request body เพื่อแยก <code>false</code> ที่ผู้เรียนส่งมาออกจากค่าที่ไม่ได้ส่ง Repository ใช้ <code>UPDATE … RETURNING</code> เพื่อคืนรายการที่แก้แล้วในคำสั่งเดียว</p><h3>โค้ดที่ใช้ในบทนี้</h3><pre><code>if input.Completed == nil {
+    c.JSON(http.StatusBadRequest, gin.H{"error": "completed is required"})
+    return
+}
+todo, err := h.service.Update(c.Request.Context(), id, input.Title, *input.Completed)</code></pre><h3>เพิ่มหรือแก้ไฟล์</h3>
+<details class="file"><summary>แก้ <code>internal/handlers/todo_handler.go</code></summary>
+<pre><code data-path="internal/handlers/todo_handler.go">package handlers
+
+import (
+	&quot;errors&quot;
+	&quot;net/http&quot;
+	&quot;strconv&quot;
+
+	&quot;github.com/gin-gonic/gin&quot;
+
+	&quot;example.com/gin-course/todo/internal/models&quot;
+	&quot;example.com/gin-course/todo/internal/services&quot;
+)
+
+type TodoHandler struct {
+	service *services.TodoService
+}
+
+type todoInput struct {
+	Title     string `json:&quot;title&quot;`
+	Completed *bool  `json:&quot;completed&quot;`
+}
+
+func NewTodoHandler(service *services.TodoService) *TodoHandler {
+	return &amp;TodoHandler{service: service}
+}
+
+func (h *TodoHandler) Create(c *gin.Context) {
+	var input todoInput
+	if err := c.ShouldBindJSON(&amp;input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{&quot;error&quot;: &quot;invalid JSON body&quot;})
+		return
+	}
+
+	completed := false
+	if input.Completed != nil {
+		completed = *input.Completed
+	}
+
+	todo, err := h.service.Create(c.Request.Context(), input.Title, completed)
+	if err != nil {
+		writeTodoError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, todo)
+}
+
+func (h *TodoHandler) List(c *gin.Context) {
+	todos, err := h.service.List(c.Request.Context())
+	if err != nil {
+		writeTodoError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, todos)
+}
+
+func (h *TodoHandler) Get(c *gin.Context) {
+	id, ok := readID(c)
+	if !ok {
+		return
+	}
+
+	todo, err := h.service.Get(c.Request.Context(), id)
+	if err != nil {
+		writeTodoError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, todo)
+}
+
+func (h *TodoHandler) Update(c *gin.Context) {
+	id, ok := readID(c)
+	if !ok {
+		return
+	}
+
+	var input todoInput
+	if err := c.ShouldBindJSON(&amp;input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{&quot;error&quot;: &quot;invalid JSON body&quot;})
+		return
+	}
+	if input.Completed == nil {
+		c.JSON(http.StatusBadRequest, gin.H{&quot;error&quot;: &quot;completed is required&quot;})
+		return
+	}
+
+	todo, err := h.service.Update(c.Request.Context(), id, input.Title, *input.Completed)
+	if err != nil {
+		writeTodoError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, todo)
+}
+
+func readID(c *gin.Context) (int64, bool) {
+	id, err := strconv.ParseInt(c.Param(&quot;id&quot;), 10, 64)
+	if err != nil || id &lt;= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{&quot;error&quot;: &quot;id must be a positive integer&quot;})
+		return 0, false
+	}
+	return id, true
+}
+
+func writeTodoError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, services.ErrInvalidTitle):
+		c.JSON(http.StatusBadRequest, gin.H{&quot;error&quot;: err.Error()})
+	case errors.Is(err, models.ErrTodoNotFound):
+		c.JSON(http.StatusNotFound, gin.H{&quot;error&quot;: err.Error()})
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{&quot;error&quot;: &quot;database operation failed&quot;})
+	}
+}
+</code></pre></details>
+<details class="file"><summary>แก้ <code>internal/repositories/todo_repository.go</code></summary>
+<pre><code data-path="internal/repositories/todo_repository.go">package repositories
+
+import (
+	&quot;context&quot;
+	&quot;errors&quot;
+
+	&quot;github.com/jackc/pgx/v5&quot;
+	&quot;github.com/jackc/pgx/v5/pgxpool&quot;
+
+	&quot;example.com/gin-course/todo/internal/models&quot;
+)
+
+type TodoRepository struct {
+	pool *pgxpool.Pool
+}
+
+func NewTodoRepository(pool *pgxpool.Pool) *TodoRepository {
+	return &amp;TodoRepository{pool: pool}
+}
+
+func (r *TodoRepository) Create(ctx context.Context, title string, completed bool) (models.Todo, error) {
+	const query = `INSERT INTO todos (title, completed) VALUES ($1, $2) RETURNING id, title, completed`
+	var todo models.Todo
+	err := r.pool.QueryRow(ctx, query, title, completed).Scan(&amp;todo.ID, &amp;todo.Title, &amp;todo.Completed)
+	return todo, err
+}
+
+func (r *TodoRepository) List(ctx context.Context) ([]models.Todo, error) {
+	const query = `SELECT id, title, completed FROM todos ORDER BY id`
+	rows, err := r.pool.Query(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	todos := make([]models.Todo, 0)
+	for rows.Next() {
+		var todo models.Todo
+		if err := rows.Scan(&amp;todo.ID, &amp;todo.Title, &amp;todo.Completed); err != nil {
+			return nil, err
+		}
+		todos = append(todos, todo)
+	}
+	return todos, rows.Err()
+}
+
+func (r *TodoRepository) Get(ctx context.Context, id int64) (models.Todo, error) {
+	const query = `SELECT id, title, completed FROM todos WHERE id = $1`
+	var todo models.Todo
+	err := r.pool.QueryRow(ctx, query, id).Scan(&amp;todo.ID, &amp;todo.Title, &amp;todo.Completed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Todo{}, models.ErrTodoNotFound
+	}
+	return todo, err
+}
+
+func (r *TodoRepository) Update(ctx context.Context, id int64, title string, completed bool) (models.Todo, error) {
+	const query = `UPDATE todos SET title = $2, completed = $3 WHERE id = $1 RETURNING id, title, completed`
+	var todo models.Todo
+	err := r.pool.QueryRow(ctx, query, id, title, completed).Scan(&amp;todo.ID, &amp;todo.Title, &amp;todo.Completed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Todo{}, models.ErrTodoNotFound
+	}
+	return todo, err
+}
+</code></pre></details>
+<details class="file"><summary>แก้ <code>internal/routes/routes.go</code></summary>
+<pre><code data-path="internal/routes/routes.go">package routes
+
+import (
+	&quot;net/http&quot;
+
+	&quot;github.com/gin-gonic/gin&quot;
+
+	&quot;example.com/gin-course/todo/internal/handlers&quot;
+)
+
+func New(handler *handlers.TodoHandler) *gin.Engine {
+	router := gin.New()
+
+	router.Use(gin.Recovery())
+
+	router.GET(&quot;/health&quot;, func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{&quot;status&quot;: &quot;ok&quot;})
+	})
+
+	todos := router.Group(&quot;/todos&quot;)
+	todos.POST(&quot;&quot;, handler.Create)
+	todos.GET(&quot;&quot;, handler.List)
+	todos.GET(&quot;/:id&quot;, handler.Get)
+	todos.PUT(&quot;/:id&quot;, handler.Update)
+
+	return router
+}
+</code></pre></details>
+<details class="file"><summary>แก้ <code>internal/services/todo_service.go</code></summary>
+<pre><code data-path="internal/services/todo_service.go">package services
+
+import (
+	&quot;context&quot;
+	&quot;errors&quot;
+	&quot;strings&quot;
+
+	&quot;example.com/gin-course/todo/internal/models&quot;
+)
+
+var ErrInvalidTitle = errors.New(&quot;title must contain text&quot;)
+
+type TodoRepository interface {
+	Create(ctx context.Context, title string, completed bool) (models.Todo, error)
+	List(ctx context.Context) ([]models.Todo, error)
+	Get(ctx context.Context, id int64) (models.Todo, error)
+	Update(ctx context.Context, id int64, title string, completed bool) (models.Todo, error)
+}
+
+type TodoService struct {
+	repository TodoRepository
+}
+
+func NewTodoService(repository TodoRepository) *TodoService {
+	return &amp;TodoService{repository: repository}
+}
+
+func (s *TodoService) Create(ctx context.Context, title string, completed bool) (models.Todo, error) {
+	title = strings.TrimSpace(title)
+	if title == &quot;&quot; {
+		return models.Todo{}, ErrInvalidTitle
+	}
+	return s.repository.Create(ctx, title, completed)
+}
+
+func (s *TodoService) List(ctx context.Context) ([]models.Todo, error) {
+	return s.repository.List(ctx)
+}
+
+func (s *TodoService) Get(ctx context.Context, id int64) (models.Todo, error) {
+	return s.repository.Get(ctx, id)
+}
+
+func (s *TodoService) Update(ctx context.Context, id int64, title string, completed bool) (models.Todo, error) {
+	title = strings.TrimSpace(title)
+	if title == &quot;&quot; {
+		return models.Todo{}, ErrInvalidTitle
+	}
+	return s.repository.Update(ctx, id, title, completed)
+}
+</code></pre></details>
+<p>เริ่ม API อีกครั้งด้วย <code>go run ./cmd/api</code> จาก <code>gin/</code></p>
+<h3>ลองเรียก API</h3><pre><code>'{"title":"Practice Gin","completed":true}' | curl.exe -i -X PUT -H "Content-Type: application/json" --data-binary "@-" http://127.0.0.1:8080/todos/1</code></pre><h3>ผลลัพธ์ที่คาดหวัง</h3><pre><code>200 OK
+{"id":1,"title":"Practice Gin","completed":true}</code></pre><aside class="practice"><h3>โจทย์ฝึก</h3><p>ส่ง completed เป็น false จากนั้นลองละฟิลด์ completed และเปรียบเทียบผลลัพธ์</p></aside></section>
+<section id="delete"><h2>6. ลบ Todo และตรวจผล</h2><p>Repository ตรวจ <code>RowsAffected()</code> หลังลบ ถ้าเป็นศูนย์ handler จะตอบ <code>404</code> เมื่อลบสำเร็จตอบ <code>204</code> พร้อม body ว่าง</p><h3>โค้ดที่ใช้ในบทนี้</h3><pre><code>if result.RowsAffected() == 0 {
+    return models.ErrTodoNotFound
+}
+return nil</code></pre><h3>เพิ่มหรือแก้ไฟล์</h3>
+<details class="file"><summary>แก้ <code>internal/handlers/todo_handler.go</code></summary>
+<pre><code data-path="internal/handlers/todo_handler.go">package handlers
+
+import (
+	&quot;errors&quot;
+	&quot;net/http&quot;
+	&quot;strconv&quot;
+
+	&quot;github.com/gin-gonic/gin&quot;
+
+	&quot;example.com/gin-course/todo/internal/models&quot;
+	&quot;example.com/gin-course/todo/internal/services&quot;
+)
+
+type TodoHandler struct {
+	service *services.TodoService
+}
+
+type todoInput struct {
+	Title     string `json:&quot;title&quot;`
+	Completed *bool  `json:&quot;completed&quot;`
+}
+
+func NewTodoHandler(service *services.TodoService) *TodoHandler {
+	return &amp;TodoHandler{service: service}
+}
+
+func (h *TodoHandler) Create(c *gin.Context) {
+	var input todoInput
+	if err := c.ShouldBindJSON(&amp;input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{&quot;error&quot;: &quot;invalid JSON body&quot;})
+		return
+	}
+
+	completed := false
+	if input.Completed != nil {
+		completed = *input.Completed
+	}
+
+	todo, err := h.service.Create(c.Request.Context(), input.Title, completed)
+	if err != nil {
+		writeTodoError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, todo)
+}
+
+func (h *TodoHandler) List(c *gin.Context) {
+	todos, err := h.service.List(c.Request.Context())
+	if err != nil {
+		writeTodoError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, todos)
+}
+
+func (h *TodoHandler) Get(c *gin.Context) {
+	id, ok := readID(c)
+	if !ok {
+		return
+	}
+
+	todo, err := h.service.Get(c.Request.Context(), id)
+	if err != nil {
+		writeTodoError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, todo)
+}
+
+func (h *TodoHandler) Update(c *gin.Context) {
+	id, ok := readID(c)
+	if !ok {
+		return
+	}
+
+	var input todoInput
+	if err := c.ShouldBindJSON(&amp;input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{&quot;error&quot;: &quot;invalid JSON body&quot;})
+		return
+	}
+	if input.Completed == nil {
+		c.JSON(http.StatusBadRequest, gin.H{&quot;error&quot;: &quot;completed is required&quot;})
+		return
+	}
+
+	todo, err := h.service.Update(c.Request.Context(), id, input.Title, *input.Completed)
+	if err != nil {
+		writeTodoError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, todo)
+}
+
+func (h *TodoHandler) Delete(c *gin.Context) {
+	id, ok := readID(c)
+	if !ok {
+		return
+	}
+
+	if err := h.service.Delete(c.Request.Context(), id); err != nil {
+		writeTodoError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func readID(c *gin.Context) (int64, bool) {
+	id, err := strconv.ParseInt(c.Param(&quot;id&quot;), 10, 64)
+	if err != nil || id &lt;= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{&quot;error&quot;: &quot;id must be a positive integer&quot;})
+		return 0, false
+	}
+	return id, true
+}
+
+func writeTodoError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, services.ErrInvalidTitle):
+		c.JSON(http.StatusBadRequest, gin.H{&quot;error&quot;: err.Error()})
+	case errors.Is(err, models.ErrTodoNotFound):
+		c.JSON(http.StatusNotFound, gin.H{&quot;error&quot;: err.Error()})
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{&quot;error&quot;: &quot;database operation failed&quot;})
+	}
+}
+</code></pre></details>
+<details class="file"><summary>แก้ <code>internal/repositories/todo_repository.go</code></summary>
+<pre><code data-path="internal/repositories/todo_repository.go">package repositories
+
+import (
+	&quot;context&quot;
+	&quot;errors&quot;
+
+	&quot;github.com/jackc/pgx/v5&quot;
+	&quot;github.com/jackc/pgx/v5/pgxpool&quot;
+
+	&quot;example.com/gin-course/todo/internal/models&quot;
+)
+
+type TodoRepository struct {
+	pool *pgxpool.Pool
+}
+
+func NewTodoRepository(pool *pgxpool.Pool) *TodoRepository {
+	return &amp;TodoRepository{pool: pool}
+}
+
+func (r *TodoRepository) Create(ctx context.Context, title string, completed bool) (models.Todo, error) {
+	const query = `INSERT INTO todos (title, completed) VALUES ($1, $2) RETURNING id, title, completed`
+	var todo models.Todo
+	err := r.pool.QueryRow(ctx, query, title, completed).Scan(&amp;todo.ID, &amp;todo.Title, &amp;todo.Completed)
+	return todo, err
+}
+
+func (r *TodoRepository) List(ctx context.Context) ([]models.Todo, error) {
+	const query = `SELECT id, title, completed FROM todos ORDER BY id`
+	rows, err := r.pool.Query(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	todos := make([]models.Todo, 0)
+	for rows.Next() {
+		var todo models.Todo
+		if err := rows.Scan(&amp;todo.ID, &amp;todo.Title, &amp;todo.Completed); err != nil {
+			return nil, err
+		}
+		todos = append(todos, todo)
+	}
+	return todos, rows.Err()
+}
+
+func (r *TodoRepository) Get(ctx context.Context, id int64) (models.Todo, error) {
+	const query = `SELECT id, title, completed FROM todos WHERE id = $1`
+	var todo models.Todo
+	err := r.pool.QueryRow(ctx, query, id).Scan(&amp;todo.ID, &amp;todo.Title, &amp;todo.Completed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Todo{}, models.ErrTodoNotFound
+	}
+	return todo, err
+}
+
+func (r *TodoRepository) Update(ctx context.Context, id int64, title string, completed bool) (models.Todo, error) {
+	const query = `UPDATE todos SET title = $2, completed = $3 WHERE id = $1 RETURNING id, title, completed`
+	var todo models.Todo
+	err := r.pool.QueryRow(ctx, query, id, title, completed).Scan(&amp;todo.ID, &amp;todo.Title, &amp;todo.Completed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Todo{}, models.ErrTodoNotFound
+	}
+	return todo, err
+}
+
+func (r *TodoRepository) Delete(ctx context.Context, id int64) error {
+	const query = `DELETE FROM todos WHERE id = $1`
+	result, err := r.pool.Exec(ctx, query, id)
+	if err != nil {
+		return err
+	}
+	if result.RowsAffected() == 0 {
+		return models.ErrTodoNotFound
+	}
+	return nil
+}
+</code></pre></details>
+<details class="file"><summary>แก้ <code>internal/routes/routes.go</code></summary>
+<pre><code data-path="internal/routes/routes.go">package routes
+
+import (
+	&quot;net/http&quot;
+
+	&quot;github.com/gin-gonic/gin&quot;
+
+	&quot;example.com/gin-course/todo/internal/handlers&quot;
+)
+
+func New(handler *handlers.TodoHandler) *gin.Engine {
+	router := gin.New()
+
+	router.Use(gin.Recovery())
+
+	router.GET(&quot;/health&quot;, func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{&quot;status&quot;: &quot;ok&quot;})
+	})
+
+	todos := router.Group(&quot;/todos&quot;)
+	todos.POST(&quot;&quot;, handler.Create)
+	todos.GET(&quot;&quot;, handler.List)
+	todos.GET(&quot;/:id&quot;, handler.Get)
+	todos.PUT(&quot;/:id&quot;, handler.Update)
+	todos.DELETE(&quot;/:id&quot;, handler.Delete)
+	return router
+}
+</code></pre></details>
+<details class="file"><summary>แก้ <code>internal/services/todo_service.go</code></summary>
+<pre><code data-path="internal/services/todo_service.go">package services
+
+import (
+	&quot;context&quot;
+	&quot;errors&quot;
+	&quot;strings&quot;
+
+	&quot;example.com/gin-course/todo/internal/models&quot;
+)
+
+var ErrInvalidTitle = errors.New(&quot;title must contain text&quot;)
+
+type TodoRepository interface {
+	Create(ctx context.Context, title string, completed bool) (models.Todo, error)
+	List(ctx context.Context) ([]models.Todo, error)
+	Get(ctx context.Context, id int64) (models.Todo, error)
+	Update(ctx context.Context, id int64, title string, completed bool) (models.Todo, error)
+	Delete(ctx context.Context, id int64) error
+}
+
+type TodoService struct {
+	repository TodoRepository
+}
+
+func NewTodoService(repository TodoRepository) *TodoService {
+	return &amp;TodoService{repository: repository}
+}
+
+func (s *TodoService) Create(ctx context.Context, title string, completed bool) (models.Todo, error) {
+	title = strings.TrimSpace(title)
+	if title == &quot;&quot; {
+		return models.Todo{}, ErrInvalidTitle
+	}
+	return s.repository.Create(ctx, title, completed)
+}
+
+func (s *TodoService) List(ctx context.Context) ([]models.Todo, error) {
+	return s.repository.List(ctx)
+}
+
+func (s *TodoService) Get(ctx context.Context, id int64) (models.Todo, error) {
+	return s.repository.Get(ctx, id)
+}
+
+func (s *TodoService) Update(ctx context.Context, id int64, title string, completed bool) (models.Todo, error) {
+	title = strings.TrimSpace(title)
+	if title == &quot;&quot; {
+		return models.Todo{}, ErrInvalidTitle
+	}
+	return s.repository.Update(ctx, id, title, completed)
+}
+
+func (s *TodoService) Delete(ctx context.Context, id int64) error {
+	return s.repository.Delete(ctx, id)
+}
+</code></pre></details>
+<p>เริ่ม API อีกครั้งด้วย <code>go run ./cmd/api</code> จาก <code>gin/</code></p>
+<h3>ลองเรียก API</h3><pre><code>curl.exe -i -X DELETE http://127.0.0.1:8080/todos/1
+curl.exe -i http://127.0.0.1:8080/todos/1</code></pre><h3>ผลลัพธ์ที่คาดหวัง</h3><pre><code>204 No Content
+
+404 Not Found
+{"error":"todo not found"}</code></pre><aside class="practice"><h3>โจทย์ฝึก</h3><p>ลองลบ ID เดิมซ้ำ แล้วตรวจว่ารอบที่สองได้ 404</p></aside></section>
+<section id="logging"><h2>7. อ่าน access log ด้วย Gin Logger</h2><p>ลงทะเบียน middleware ก่อน routes เพื่อให้เห็น access log ในเทอร์มินัลที่รัน API อ่าน HTTP status, เวลาประมวลผล, method และ path ของแต่ละคำขอ</p><h3>โค้ดที่ใช้ในบทนี้</h3><pre><code>router := gin.New()
+router.Use(gin.Logger())
+router.Use(gin.Recovery())</code></pre><h3>เพิ่มหรือแก้ไฟล์</h3>
+<details class="file"><summary>แก้ <code>internal/routes/routes.go</code></summary>
+<pre><code data-path="internal/routes/routes.go">package routes
+
+import (
+	&quot;net/http&quot;
+
+	&quot;github.com/gin-gonic/gin&quot;
+
+	&quot;example.com/gin-course/todo/internal/handlers&quot;
+)
+
+func New(handler *handlers.TodoHandler) *gin.Engine {
+	router := gin.New()
+	router.Use(gin.Logger())
+	router.Use(gin.Recovery())
+
+	router.GET(&quot;/health&quot;, func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{&quot;status&quot;: &quot;ok&quot;})
+	})
+
+	todos := router.Group(&quot;/todos&quot;)
+	todos.POST(&quot;&quot;, handler.Create)
+	todos.GET(&quot;&quot;, handler.List)
+	todos.GET(&quot;/:id&quot;, handler.Get)
+	todos.PUT(&quot;/:id&quot;, handler.Update)
+	todos.DELETE(&quot;/:id&quot;, handler.Delete)
+	return router
+}
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>internal/routes/routes_test.go</code></summary>
+<pre><code data-path="internal/routes/routes_test.go">package routes
+
+import (
+	&quot;context&quot;
+	&quot;errors&quot;
+	&quot;net/http&quot;
+	&quot;net/http/httptest&quot;
+	&quot;strings&quot;
+	&quot;testing&quot;
+
+	&quot;github.com/gin-gonic/gin&quot;
+
+	&quot;example.com/gin-course/todo/internal/handlers&quot;
+	&quot;example.com/gin-course/todo/internal/models&quot;
+	&quot;example.com/gin-course/todo/internal/services&quot;
+)
+
+type fakeRepository struct {
+	services.TodoRepository
+}
+
+func (fakeRepository) Get(_ context.Context, id int64) (models.Todo, error) {
+	switch id {
+	case 1:
+		return models.Todo{ID: 1, Title: &quot;Walk&quot;}, nil
+	case 2:
+		return models.Todo{}, models.ErrTodoNotFound
+	default:
+		return models.Todo{}, errors.New(&quot;database unavailable&quot;)
+	}
+}
+
+func (fakeRepository) Update(_ context.Context, id int64, title string, completed bool) (models.Todo, error) {
+	return models.Todo{ID: id, Title: title, Completed: completed}, nil
+}
+
+func TestTodoHTTPResponses(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := New(handlers.NewTodoHandler(services.NewTodoService(fakeRepository{})))
+	cases := []struct {
+		name, method, path, input, body string
+		status                          int
+	}{
+		{&quot;invalid-id&quot;, &quot;GET&quot;, &quot;/todos/abc&quot;, &quot;&quot;, `{&quot;error&quot;:&quot;id must be a positive integer&quot;}`, 400},
+		{&quot;found&quot;, &quot;GET&quot;, &quot;/todos/1&quot;, &quot;&quot;, `{&quot;id&quot;:1,&quot;title&quot;:&quot;Walk&quot;,&quot;completed&quot;:false}`, 200},
+		{&quot;missing&quot;, &quot;GET&quot;, &quot;/todos/2&quot;, &quot;&quot;, `{&quot;error&quot;:&quot;todo not found&quot;}`, 404},
+		{&quot;database-error&quot;, &quot;GET&quot;, &quot;/todos/3&quot;, &quot;&quot;, `{&quot;error&quot;:&quot;database operation failed&quot;}`, 500},
+		{&quot;missing-completed&quot;, &quot;PUT&quot;, &quot;/todos/1&quot;, `{&quot;title&quot;:&quot;Walk&quot;}`, `{&quot;error&quot;:&quot;completed is required&quot;}`, 400},
+		{&quot;update-false&quot;, &quot;PUT&quot;, &quot;/todos/1&quot;, `{&quot;title&quot;:&quot;Walk&quot;,&quot;completed&quot;:false}`, `{&quot;id&quot;:1,&quot;title&quot;:&quot;Walk&quot;,&quot;completed&quot;:false}`, 200},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.input))
+			req.Header.Set(&quot;Content-Type&quot;, &quot;application/json&quot;)
+			result := httptest.NewRecorder()
+			router.ServeHTTP(result, req)
+			if result.Code != tc.status || result.Body.String() != tc.body {
+				t.Fatalf(&quot;response = %d %s, want %d %s&quot;, result.Code, result.Body.String(), tc.status, tc.body)
+			}
+		})
+	}
+}
+
+func TestHealthRoute(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := New(handlers.NewTodoHandler(services.NewTodoService(fakeRepository{})))
+	result := httptest.NewRecorder()
+	router.ServeHTTP(result, httptest.NewRequest(http.MethodGet, &quot;/health&quot;, nil))
+	if result.Code != http.StatusOK || result.Body.String() != `{&quot;status&quot;:&quot;ok&quot;}` {
+		t.Fatalf(&quot;health = %d %s&quot;, result.Code, result.Body.String())
+	}
+}
+</code></pre></details>
+<details class="file"><summary>เพิ่ม <code>internal/services/todo_service_test.go</code></summary>
+<pre><code data-path="internal/services/todo_service_test.go">package services
+
+import (
+	&quot;context&quot;
+	&quot;errors&quot;
+	&quot;testing&quot;
+
+	&quot;example.com/gin-course/todo/internal/models&quot;
+)
+
+type updateRepository struct {
+	TodoRepository
+	called bool
+}
+
+func (r *updateRepository) Update(_ context.Context, id int64, title string, completed bool) (models.Todo, error) {
+	r.called = true
+	return models.Todo{ID: id, Title: title, Completed: completed}, nil
+}
+
+func TestUpdateValidatesTitleAndAcceptsFalse(t *testing.T) {
+	repo := &amp;updateRepository{}
+	service := NewTodoService(repo)
+
+	if _, err := service.Update(t.Context(), 1, &quot; \t &quot;, false); !errors.Is(err, ErrInvalidTitle) || repo.called {
+		t.Fatalf(&quot;invalid title: err = %v, repository called = %v&quot;, err, repo.called)
+	}
+
+	got, err := service.Update(t.Context(), 1, &quot; Walk &quot;, false)
+	want := models.Todo{ID: 1, Title: &quot;Walk&quot;, Completed: false}
+	if err != nil || !repo.called || got != want {
+		t.Fatalf(&quot;Update = %+v, err = %v, repository called = %v&quot;, got, err, repo.called)
+	}
+}
+</code></pre></details>
+<p>เริ่ม API อีกครั้งด้วย <code>go run ./cmd/api</code> จาก <code>gin/</code></p><p>รัน <code>go test ./...</code> เพื่อตรวจ handler และ service</p>
+<h3>ลองเรียก API</h3><pre><code>curl.exe -i http://127.0.0.1:8080/health
+curl.exe -i http://127.0.0.1:8080/todos/abc
+curl.exe -i http://127.0.0.1:8080/todos/999999</code></pre><h3>ผลลัพธ์ที่คาดหวัง</h3><pre><code>ตัวอย่างบรรทัดในเทอร์มินัลของ API
+[GIN] … | 200 | 25µs | 127.0.0.1 | GET "/health"
+[GIN] … | 400 | 34µs | 127.0.0.1 | GET "/todos/abc"
+[GIN] … | 404 |  1ms | 127.0.0.1 | GET "/todos/999999"</code></pre><aside class="practice"><h3>โจทย์ฝึก</h3><p>จับคู่ status ในผลของ curl กับ log ทีละบรรทัด แล้วลองสร้าง Todo เพื่อหา log ของ POST ที่ได้ 201</p></aside></section>
+</main></div>
+</body>
+</html>

@@ -1,0 +1,1349 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Go Training</title>
+<style>
+:root{--paper:#f7f9fa;--white:#fff;--ink:#172b39;--muted:#55707e;--line:#d9e3e7;--blue:#087da4;--pale:#e8f5f8;--code:#142b38;--code-text:#e6f2f5}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font-family:"Noto Sans Thai","Tahoma",sans-serif;line-height:1.7}button,a{font:inherit}a{color:var(--blue)}:focus-visible{outline:3px solid #f0ad36;outline-offset:3px}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1480px;margin:auto}.sidebar{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:28px 20px;border-right:1px solid var(--line);background:var(--white)}.brand{display:flex;align-items:center;gap:10px;font-size:1.2rem;font-weight:750;color:var(--ink);text-decoration:none;margin-bottom:26px}.brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:var(--blue);color:white;font-family:monospace;font-weight:700}.toc{display:grid;gap:2px}.toc a{display:flex;gap:12px;align-items:center;padding:7px 10px;border-radius:7px;color:var(--ink);text-decoration:none;font-size:.9rem}.toc a span{color:var(--muted);font-family:Consolas,monospace;font-size:.8rem}.toc a:hover,.toc a[aria-current="location"]{background:var(--pale);color:#075b78}.toc a[aria-current="location"]{font-weight:700}
+main{min-width:0;padding:0 clamp(24px,5vw,82px) 100px}.hero{max-width:850px;padding:78px 0 66px;border-bottom:1px solid var(--line)}.hero h1{font-size:clamp(2.6rem,6vw,5.6rem);letter-spacing:-.045em;line-height:1.14;margin:0 0 18px}.hero p{max-width:620px;color:var(--muted);font-size:1.15rem;margin:0}.hero .start{display:inline-block;margin-top:27px;padding:10px 18px;background:var(--blue);color:#fff;border-radius:7px;text-decoration:none;font-weight:700}.hero .count{color:var(--blue);font-family:Consolas,monospace;font-size:1rem;font-weight:700;margin-bottom:14px}.lesson{max-width:850px;padding:74px 0 80px;border-bottom:1px solid var(--line);scroll-margin-top:20px}.lesson-heading{display:flex;gap:20px;align-items:flex-start}.lesson-number{font:700 1.5rem Consolas,monospace;color:var(--blue);padding-top:4px}.group{margin:0;color:var(--muted);font-size:.9rem}.lesson h2{font-size:clamp(1.8rem,3vw,2.5rem);line-height:1.3;margin:0}.lesson-intro{font-size:1.08rem;max-width:680px;margin:25px 0 16px}.observation{max-width:680px;padding:14px 18px;background:var(--pale);border-left:3px solid var(--blue);border-radius:0 7px 7px 0;margin:0 0 30px}.observation strong{margin-right:8px}.code-heading,.code-actions{display:flex;align-items:center;justify-content:space-between;gap:16px}.code-heading h3,.practice h3{font-size:1rem;margin:0 0 10px}.code-heading span{color:var(--muted);font: .85rem Consolas,monospace}.snippet{margin:0;background:var(--code);color:var(--code-text);padding:24px;border-radius:9px;overflow:auto;font: .91rem/1.65 Consolas,"Courier New",monospace;tab-size:4}.snippet code{font:inherit;white-space:pre}.code-actions{justify-content:flex-start;margin:15px 0 28px}.copy-button{border:0;border-radius:7px;background:var(--blue);color:white;padding:9px 15px;cursor:pointer;font-weight:700}.copy-button:hover{background:#086783}.practice{display:grid;grid-template-columns:1fr 1fr;gap:20px}.practice>div{background:var(--white);border:1px solid var(--line);border-radius:8px;padding:18px}.practice p{margin:0}.practice code{display:block;font: .9rem/1.6 Consolas,monospace;color:var(--ink)}.mobile-top{display:none}.status{position:fixed;bottom:20px;right:20px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:7px;opacity:0;pointer-events:none;transition:opacity .15s}.status.show{opacity:1}
+.output{margin:0 0 28px}.output h3{font-size:1rem;margin:0 0 10px}.output pre{margin:0;padding:15px 18px;border:1px solid var(--line);border-radius:7px;background:var(--white);overflow:auto;font:.9rem/1.6 Consolas,monospace}.order-note{margin:0 0 28px;color:var(--muted)}
+.type-reference{margin:28px 0 34px}.type-reference h3{font-size:1.05rem;margin:24px 0 8px}.type-reference p{margin:0 0 12px;max-width:680px}.type-reference code{font-family:Consolas,monospace}.table-scroll{overflow-x:auto}.type-reference table{width:100%;border-collapse:collapse;background:var(--white);font-size:.9rem}.type-reference th,.type-reference td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:10px 12px}.type-reference th{background:var(--pale);font-weight:700}
+.concept-diagram{margin:0 0 34px;border:1px solid var(--line);border-radius:9px;background:var(--white);overflow:hidden}.diagram-scroll{overflow-x:auto}.concept-diagram svg{display:block;width:100%;min-width:600px;height:auto;max-height:220px}.diagram-box{fill:var(--pale);stroke:#82bfce;stroke-width:1.5}.diagram-arrow{fill:none;stroke:var(--blue);stroke-width:2.5}.diagram-main,.diagram-detail{text-anchor:middle;fill:var(--ink);font-family:"Noto Sans Thai","Tahoma",sans-serif}.diagram-main{font-size:18px;font-weight:700}.diagram-detail{font-size:14px;fill:var(--muted)}.concept-diagram figcaption{padding:10px 16px;border-top:1px solid var(--line);font-size:.9rem}.concept-diagram figcaption strong{margin-right:8px}
+@media(max-width:800px){.layout{display:block}.mobile-top{display:flex;position:sticky;top:0;z-index:5;align-items:center;justify-content:space-between;background:var(--white);border-bottom:1px solid var(--line);padding:10px 18px}.mobile-top strong{font-size:1rem}.menu-button{background:var(--white);border:1px solid var(--line);border-radius:7px;padding:6px 12px;color:var(--ink)}.sidebar{display:none;position:fixed;z-index:6;top:53px;left:0;right:0;width:auto;height:min(75vh,650px);box-shadow:0 20px 45px #172b3926}.sidebar.open{display:block}.sidebar .brand{display:none}main{padding:0 20px 70px}.hero{padding:55px 0}.lesson{padding:56px 0;scroll-margin-top:64px}.practice{grid-template-columns:1fr}.snippet{padding:18px}.status{left:16px;right:16px;text-align:center}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.status{transition:none}}
+</style>
+</head>
+<body>
+<div class="mobile-top"><strong>Go Programing</strong><button class="menu-button" type="button" aria-controls="course-nav" aria-expanded="false">เลือกบท</button></div>
+<div class="layout"><aside class="sidebar" id="course-nav"><a class="brand" href="#top"><span class="brand-mark">Go</span>Go Programing</a><nav class="toc" aria-label="สารบัญบทเรียน">
+<a href="#01_hello"><span>01</span>โปรแกรมแรกของเรา</a>
+<a href="#02_package"><span>02</span>Package และ import</a>
+<a href="#03_variable"><span>03</span>ตัวแปรและค่าคงที่</a>
+<a href="#04_data_type"><span>04</span>ชนิดข้อมูลและการแปลงค่า</a>
+<a href="#05_operators"><span>05</span>ตัวดำเนินการ</a>
+<a href="#06_if_else"><span>06</span>เงื่อนไข if/else</a>
+<a href="#07_switch"><span>07</span>เลือกกรณีด้วย switch</a>
+<a href="#08_for"><span>08</span>ทำซ้ำด้วย for</a>
+<a href="#09_function"><span>09</span>ฟังก์ชัน</a>
+<a href="#10_array"><span>10</span>Array</a>
+<a href="#11_slice"><span>11</span>Slice</a>
+<a href="#12_map"><span>12</span>Map</a>
+<a href="#13_struct"><span>13</span>Struct</a>
+<a href="#14_method"><span>14</span>Method</a>
+<a href="#15_pointer"><span>15</span>Pointer</a>
+<a href="#16_interface"><span>16</span>Interface</a>
+<a href="#17_error"><span>17</span>Error</a>
+<a href="#18_module_package"><span>18</span>Module และ package</a>
+<a href="#19_file"><span>19</span>อ่านและเขียนไฟล์</a>
+<a href="#20_final_exercise"><span>20</span>แบบฝึกสรุปคะแนน</a>
+<a href="#21_goroutine"><span>21</span>Goroutine</a>
+<a href="#22_channel"><span>22</span>Channel</a>
+<a href="#23_waitgroup"><span>23</span>WaitGroup กับ channel</a>
+</nav></aside><main id="top"><header class="hero"><h1>เริ่มเขียน Go</h1><p>อ่านตัวอย่างสั้น ๆ ลองแก้โค้ด แล้วรันด้วยตัวเอง เลือกบทจากสารบัญเพื่อกลับมาทบทวนได้ทุกเมื่อ</p><a class="start" href="#01_hello">เริ่มบทแรก</a></header>
+<section class="lesson" id="01_hello" aria-labelledby="title-1">
+      <div class="lesson-heading"><span class="lesson-number">01</span><div><p class="group">เริ่มเขียน Go</p><h2 id="title-1">โปรแกรมแรกของเรา</h2></div></div>
+      <p class="lesson-intro">เริ่มจาก package main แล้วเรียก fmt.Println ใน main เพื่อแสดงข้อความ</p>
+      <p class="observation"><strong>ลองสังเกต</strong> สังเกตว่าโปรแกรมเริ่มทำงานที่ func main() และข้อความอยู่ในเครื่องหมายคำพูด</p>
+      
+      
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>func main() {
+	// ลองเปลี่ยนข้อความ แล้วรันโปรแกรมอีกครั้ง
+	fmt.Println(&quot;สวัสดี Go&quot;)
+}</code></pre>
+      <template id="code-1">package main
+
+import &quot;fmt&quot;
+
+func main() {
+	// ลองเปลี่ยนข้อความ แล้วรันโปรแกรมอีกครั้ง
+	fmt.Println(&quot;สวัสดี Go&quot;)
+}
+
+// แบบฝึก: เปลี่ยนข้อความให้แสดงชื่อของตัวเอง
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-1">คัดลอกโค้ดเต็ม</button><a href="01_hello/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>สวัสดี Go
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เปลี่ยนข้อความให้แสดงชื่อของตัวเอง</p></div><div><h3>วิธีรัน</h3><code>cd 01_hello</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="02_package" aria-labelledby="title-2">
+      <div class="lesson-heading"><span class="lesson-number">02</span><div><p class="group">เริ่มเขียน Go</p><h2 id="title-2">Package และ import</h2></div></div>
+      <p class="lesson-intro">package main บอกว่าไฟล์นี้เป็นโปรแกรมที่รันได้ ส่วน import นำโค้ดจาก package fmt มาใช้</p>
+      <p class="observation"><strong>ลองสังเกต</strong> ชื่อ fmt หน้า Println บอกว่าฟังก์ชันนี้มาจาก package ใด</p>
+      
+      
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>func main() {
+	fmt.Println(&quot;สวัสดีจาก package fmt&quot;)
+}</code></pre>
+      <template id="code-2">package main // โปรแกรมที่รันได้ต้องมี package main
+
+import &quot;fmt&quot; // นำ package fmt มาใช้แสดงข้อความ
+
+func main() {
+	fmt.Println(&quot;สวัสดีจาก package fmt&quot;)
+}
+
+// แบบฝึก: เพิ่ม fmt.Println อีกบรรทัด แล้วลองลบ import เพื่ออ่านข้อผิดพลาด
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-2">คัดลอกโค้ดเต็ม</button><a href="02_package/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>สวัสดีจาก package fmt
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เพิ่ม fmt.Println อีกบรรทัด แล้วลองลบ import เพื่ออ่านข้อผิดพลาด</p></div><div><h3>วิธีรัน</h3><code>cd 02_package</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="03_variable" aria-labelledby="title-3">
+      <div class="lesson-heading"><span class="lesson-number">03</span><div><p class="group">ข้อมูลพื้นฐาน</p><h2 id="title-3">ตัวแปรและค่าคงที่</h2></div></div>
+      <p class="lesson-intro">ใช้ตัวแปรเก็บชื่อ คะแนน ค่าเฉลี่ย และสถานะผ่าน แล้วใช้ const เก็บเกณฑ์คะแนน</p>
+      <p class="observation"><strong>ลองสังเกต</strong> var ระบุชนิดได้ชัดเจน ส่วน := ให้ Go อนุมานชนิดจากค่าที่กำหนด</p>
+      
+      
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>func main() {
+	// var ระบุชนิดข้อมูลได้อย่างชัดเจน
+	var name string = &quot;มะลิ&quot;
+	var score int = 75
+	var average float64 = 72.5
+	var passed bool = true
+
+	// := ให้ Go เลือกชนิดข้อมูลจากค่าที่กำหนด
+	subject := &quot;ภาษา Go&quot;
+
+	// const ใช้กับค่าที่ต้องการกำหนดไว้ตลอดโปรแกรม
+	const passingScore = 50
+
+	fmt.Println(&quot;ชื่อ:&quot;, name)
+	fmt.Println(&quot;วิชา:&quot;, subject)
+	fmt.Println(&quot;คะแนน:&quot;, score)
+	fmt.Println(&quot;คะแนนเฉลี่ย:&quot;, average)
+	fmt.Println(&quot;ผ่าน:&quot;, passed)</code></pre>
+      <template id="code-3">package main
+
+import &quot;fmt&quot;
+
+func main() {
+	// var ระบุชนิดข้อมูลได้อย่างชัดเจน
+	var name string = &quot;มะลิ&quot;
+	var score int = 75
+	var average float64 = 72.5
+	var passed bool = true
+
+	// := ให้ Go เลือกชนิดข้อมูลจากค่าที่กำหนด
+	subject := &quot;ภาษา Go&quot;
+
+	// const ใช้กับค่าที่ต้องการกำหนดไว้ตลอดโปรแกรม
+	const passingScore = 50
+
+	fmt.Println(&quot;ชื่อ:&quot;, name)
+	fmt.Println(&quot;วิชา:&quot;, subject)
+	fmt.Println(&quot;คะแนน:&quot;, score)
+	fmt.Println(&quot;คะแนนเฉลี่ย:&quot;, average)
+	fmt.Println(&quot;ผ่าน:&quot;, passed)
+	fmt.Println(&quot;เกณฑ์ผ่าน:&quot;, passingScore)
+}
+
+// แบบฝึก: เปลี่ยนค่า name, score, average และ passed แล้วสังเกตผลลัพธ์
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-3">คัดลอกโค้ดเต็ม</button><a href="03_variable/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>ชื่อ: มะลิ
+วิชา: ภาษา Go
+คะแนน: 75
+คะแนนเฉลี่ย: 72.5
+ผ่าน: true
+เกณฑ์ผ่าน: 50
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เปลี่ยนค่า name, score, average และ passed แล้วสังเกตผลลัพธ์</p></div><div><h3>วิธีรัน</h3><code>cd 03_variable</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="04_data_type" aria-labelledby="title-4">
+      <div class="lesson-heading"><span class="lesson-number">04</span><div><p class="group">ข้อมูลพื้นฐาน</p><h2 id="title-4">ชนิดข้อมูลและการแปลงค่า</h2></div></div>
+      <p class="lesson-intro">ลองใช้ string, int, float64 และ bool พร้อมแปลงชนิดก่อนนำค่าต่างชนิดมาคำนวณ</p>
+      <p class="observation"><strong>ลองสังเกต</strong> float64(score) ใช้ในการคำนวณ และ strconv.Itoa(score) ให้ข้อความ</p>
+      <div class="type-reference"><h3>ชนิดข้อมูลพื้นฐานของ Go</h3>
+<p>เริ่มฝึกจาก <code>string</code>, <code>int</code>, <code>float64</code> และ <code>bool</code> ก่อน ตารางนี้ใช้ดูชื่อชนิดอื่นเมื่อพบในโค้ด</p>
+<div class="table-scroll"><table><thead><tr><th>กลุ่ม</th><th>ชนิดข้อมูล</th><th>ใช้เก็บ</th></tr></thead><tbody>
+<tr><td>ตรรกะ</td><td><code>bool</code></td><td><code>true</code> หรือ <code>false</code></td></tr>
+<tr><td>ข้อความ</td><td><code>string</code></td><td>ข้อความ เช่น ชื่อ</td></tr>
+<tr><td>จำนวนเต็มมีเครื่องหมาย</td><td><code>int</code>, <code>int8</code>, <code>int16</code>, <code>int32</code>, <code>int64</code></td><td>จำนวนเต็มบวกและลบ</td></tr>
+<tr><td>จำนวนเต็มไม่มีเครื่องหมาย</td><td><code>uint</code>, <code>uint8</code>, <code>uint16</code>, <code>uint32</code>, <code>uint64</code>, <code>uintptr</code></td><td>จำนวนเต็มตั้งแต่ศูนย์ขึ้นไป โดย <code>uintptr</code> ใช้กับค่าขนาดพอเก็บ pointer</td></tr>
+<tr><td>ชื่อเรียกแทน</td><td><code>byte</code> = <code>uint8</code>, <code>rune</code> = <code>int32</code></td><td>ไบต์และ Unicode code point</td></tr>
+<tr><td>ทศนิยม</td><td><code>float32</code>, <code>float64</code></td><td>จำนวนที่มีส่วนทศนิยม</td></tr>
+<tr><td>จำนวนเชิงซ้อน</td><td><code>complex64</code>, <code>complex128</code></td><td>จำนวนที่มีส่วนจริงและส่วนจินตภาพ</td></tr>
+</tbody></table></div>
+<h3>ชนิดข้อมูลที่เรียนต่อ</h3><p>Go ยังมีชนิดที่ใช้รวมข้อมูลหรือกำหนดพฤติกรรม ได้แก่ <a href="#10_array">array</a>, <a href="#11_slice">slice</a>, <a href="#12_map">map</a>, <a href="#13_struct">struct</a>, <a href="#15_pointer">pointer</a>, <a href="#16_interface">interface</a>, <a href="#09_function">function</a> และ <a href="#22_channel">channel</a></p></div>
+      
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>func main() {
+	name := &quot;มะลิ&quot;     // string เก็บข้อความ
+	score := 75       // int เก็บจำนวนเต็ม
+	average := 72.5  // float64 เก็บเลขทศนิยม
+	passed := true    // bool เก็บจริงหรือเท็จ
+
+	fmt.Printf(&quot;%s: %d คะแนน, เฉลี่ย %.1f, ผ่าน %t\n&quot;, name, score, average, passed)
+
+	// ต้องแปลง int เป็น float64 ก่อนนำไปคำนวณกับเลขทศนิยม
+	fmt.Println(&quot;ครึ่งหนึ่งของคะแนน:&quot;, float64(score)/2)
+
+	// strconv แปลงตัวเลขเป็นข้อความ
+	fmt.Println(&quot;คะแนนในรูปข้อความ:&quot;, strconv.Itoa(score))
+}</code></pre>
+      <template id="code-4">package main
+
+import (
+	&quot;fmt&quot;
+	&quot;strconv&quot;
+)
+
+func main() {
+	name := &quot;มะลิ&quot;     // string เก็บข้อความ
+	score := 75       // int เก็บจำนวนเต็ม
+	average := 72.5  // float64 เก็บเลขทศนิยม
+	passed := true    // bool เก็บจริงหรือเท็จ
+
+	fmt.Printf(&quot;%s: %d คะแนน, เฉลี่ย %.1f, ผ่าน %t\n&quot;, name, score, average, passed)
+
+	// ต้องแปลง int เป็น float64 ก่อนนำไปคำนวณกับเลขทศนิยม
+	fmt.Println(&quot;ครึ่งหนึ่งของคะแนน:&quot;, float64(score)/2)
+
+	// strconv แปลงตัวเลขเป็นข้อความ
+	fmt.Println(&quot;คะแนนในรูปข้อความ:&quot;, strconv.Itoa(score))
+}
+
+// แบบฝึก: เปลี่ยน score เป็น 81 แล้วดูค่าครึ่งหนึ่งของคะแนน
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-4">คัดลอกโค้ดเต็ม</button><a href="04_data_type/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>มะลิ: 75 คะแนน, เฉลี่ย 72.5, ผ่าน true
+ครึ่งหนึ่งของคะแนน: 37.5
+คะแนนในรูปข้อความ: 75
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เปลี่ยน score เป็น 81 แล้วดูค่าครึ่งหนึ่งของคะแนน</p></div><div><h3>วิธีรัน</h3><code>cd 04_data_type</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="05_operators" aria-labelledby="title-5">
+      <div class="lesson-heading"><span class="lesson-number">05</span><div><p class="group">ข้อมูลพื้นฐาน</p><h2 id="title-5">ตัวดำเนินการ</h2></div></div>
+      <p class="lesson-intro">คำนวณ เปรียบเทียบ และเชื่อมเงื่อนไขด้วยตัวดำเนินการที่ใช้บ่อย</p>
+      <p class="observation"><strong>ลองสังเกต</strong> การหาร int ด้วย int ได้จำนวนเต็ม วงเล็บช่วยกำหนดลำดับการคำนวณ</p>
+      
+      
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>package main
+
+import &quot;fmt&quot;
+
+func main() {
+	score := 47
+	bonus := 5
+
+	// คำนวณด้วย + - * / และ %
+	fmt.Println(&quot;คะแนนรวม:&quot;, score+bonus)
+	fmt.Println(&quot;คะแนนที่ขาดจาก 50:&quot;, 50-score)
+	fmt.Println(&quot;โบนัสสองเท่า:&quot;, bonus*2)
+	fmt.Println(&quot;หาร 2 แบบจำนวนเต็ม:&quot;, score/2)
+	fmt.Println(&quot;เศษจากการหาร 2:&quot;, score%2)
+
+	// การเปรียบเทียบให้ผลเป็น bool
+	fmt.Println(&quot;ผ่านเกณฑ์:&quot;, score+bonus &gt;= 50)
+	fmt.Println(&quot;ได้คะแนนเต็ม:&quot;, score == 100)
+
+	// &amp;&amp; คือ และ, || คือ หรือ, ! คือ กลับค่าจริง/เท็จ
+	fmt.Println(&quot;ผ่านและมีโบนัส:&quot;, score+bonus &gt;= 50 &amp;&amp; bonus &gt; 0)
+	fmt.Println(&quot;ผ่านหรือมีโบนัส:&quot;, score &gt;= 50 || bonus &gt; 0)
+	fmt.Println(&quot;ยังไม่ผ่าน:&quot;, !(score+bonus &gt;= 50))
+
+	// กำหนดค่าแบบย่อและใช้วงเล็บบอกลำดับการคำนวณ
+	score += bonus
+	fmt.Println(&quot;คะแนนหลังเพิ่มโบนัส:&quot;, score)
+	fmt.Println(&quot;สองเท่าของคะแนนรวม:&quot;, (score+bonus)*2)
+}</code></pre>
+      <template id="code-5">package main
+
+import &quot;fmt&quot;
+
+func main() {
+	score := 47
+	bonus := 5
+
+	// คำนวณด้วย + - * / และ %
+	fmt.Println(&quot;คะแนนรวม:&quot;, score+bonus)
+	fmt.Println(&quot;คะแนนที่ขาดจาก 50:&quot;, 50-score)
+	fmt.Println(&quot;โบนัสสองเท่า:&quot;, bonus*2)
+	fmt.Println(&quot;หาร 2 แบบจำนวนเต็ม:&quot;, score/2)
+	fmt.Println(&quot;เศษจากการหาร 2:&quot;, score%2)
+
+	// การเปรียบเทียบให้ผลเป็น bool
+	fmt.Println(&quot;ผ่านเกณฑ์:&quot;, score+bonus &gt;= 50)
+	fmt.Println(&quot;ได้คะแนนเต็ม:&quot;, score == 100)
+
+	// &amp;&amp; คือ และ, || คือ หรือ, ! คือ กลับค่าจริง/เท็จ
+	fmt.Println(&quot;ผ่านและมีโบนัส:&quot;, score+bonus &gt;= 50 &amp;&amp; bonus &gt; 0)
+	fmt.Println(&quot;ผ่านหรือมีโบนัส:&quot;, score &gt;= 50 || bonus &gt; 0)
+	fmt.Println(&quot;ยังไม่ผ่าน:&quot;, !(score+bonus &gt;= 50))
+
+	// กำหนดค่าแบบย่อและใช้วงเล็บบอกลำดับการคำนวณ
+	score += bonus
+	fmt.Println(&quot;คะแนนหลังเพิ่มโบนัส:&quot;, score)
+	fmt.Println(&quot;สองเท่าของคะแนนรวม:&quot;, (score+bonus)*2)
+}
+
+// แบบฝึก: เปลี่ยน score เป็น 44 แล้วทำนายผลผ่านเกณฑ์ก่อนรัน
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-5">คัดลอกโค้ดเต็ม</button><a href="05_operators/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>คะแนนรวม: 52
+คะแนนที่ขาดจาก 50: 3
+โบนัสสองเท่า: 10
+หาร 2 แบบจำนวนเต็ม: 23
+เศษจากการหาร 2: 1
+ผ่านเกณฑ์: true
+ได้คะแนนเต็ม: false
+ผ่านและมีโบนัส: true
+ผ่านหรือมีโบนัส: true
+ยังไม่ผ่าน: false
+คะแนนหลังเพิ่มโบนัส: 52
+สองเท่าของคะแนนรวม: 114
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เปลี่ยน score เป็น 44 แล้วทำนายผลผ่านเกณฑ์ก่อนรัน</p></div><div><h3>วิธีรัน</h3><code>cd 05_operators</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="06_if_else" aria-labelledby="title-6">
+      <div class="lesson-heading"><span class="lesson-number">06</span><div><p class="group">ควบคุมการทำงาน</p><h2 id="title-6">เงื่อนไข if/else</h2></div></div>
+      <p class="lesson-intro">ตรวจคะแนนด้วยเงื่อนไข แล้วเลือกข้อความตามผลที่ได้</p>
+      <p class="observation"><strong>ลองสังเกต</strong> เครื่องหมาย &gt;= ทำให้คะแนน 50 ผ่านเกณฑ์พอดี</p>
+      
+      
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>func main() {
+	name := &quot;มะลิ&quot;
+	score := 50
+
+	// คะแนนตั้งแต่ 50 ขึ้นไปถือว่าผ่าน
+	if score &gt;= 50 {
+		fmt.Println(name, &quot;ผ่าน&quot;, score, &quot;คะแนน&quot;)
+	} else {
+		fmt.Println(name, &quot;ไม่ผ่าน&quot;, score, &quot;คะแนน&quot;)
+	}
+}</code></pre>
+      <template id="code-6">package main
+
+import &quot;fmt&quot;
+
+func main() {
+	name := &quot;มะลิ&quot;
+	score := 50
+
+	// คะแนนตั้งแต่ 50 ขึ้นไปถือว่าผ่าน
+	if score &gt;= 50 {
+		fmt.Println(name, &quot;ผ่าน&quot;, score, &quot;คะแนน&quot;)
+	} else {
+		fmt.Println(name, &quot;ไม่ผ่าน&quot;, score, &quot;คะแนน&quot;)
+	}
+}
+
+// แบบฝึก: ลองเปลี่ยน score เป็น 49, 50 และ 51 แล้วดูผลลัพธ์
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-6">คัดลอกโค้ดเต็ม</button><a href="06_if_else/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>มะลิ ผ่าน 50 คะแนน
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>ลองเปลี่ยน score เป็น 49, 50 และ 51 แล้วดูผลลัพธ์</p></div><div><h3>วิธีรัน</h3><code>cd 06_if_else</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="07_switch" aria-labelledby="title-7">
+      <div class="lesson-heading"><span class="lesson-number">07</span><div><p class="group">ควบคุมการทำงาน</p><h2 id="title-7">เลือกกรณีด้วย switch</h2></div></div>
+      <p class="lesson-intro">ใช้ switch เมื่อต้องเลือกผลจากค่าหลายกรณี</p>
+      <p class="observation"><strong>ลองสังเกต</strong> case เดียวใส่ได้หลายค่า และ default รับค่าที่ไม่ตรงกรณีอื่น</p>
+      
+      
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>func main() {
+	day := &quot;จันทร์&quot;
+
+	switch day {
+	case &quot;เสาร์&quot;, &quot;อาทิตย์&quot;:
+		fmt.Println(&quot;วันหยุด&quot;)
+	case &quot;จันทร์&quot;:
+		fmt.Println(&quot;เริ่มสัปดาห์ใหม่&quot;)
+	default:
+		fmt.Println(&quot;วันทำงาน&quot;)
+	}
+}</code></pre>
+      <template id="code-7">package main
+
+import &quot;fmt&quot;
+
+func main() {
+	day := &quot;จันทร์&quot;
+
+	switch day {
+	case &quot;เสาร์&quot;, &quot;อาทิตย์&quot;:
+		fmt.Println(&quot;วันหยุด&quot;)
+	case &quot;จันทร์&quot;:
+		fmt.Println(&quot;เริ่มสัปดาห์ใหม่&quot;)
+	default:
+		fmt.Println(&quot;วันทำงาน&quot;)
+	}
+}
+
+// แบบฝึก: เปลี่ยน day เป็น &quot;อาทิตย์&quot; และ &quot;พุธ&quot; แล้วทำนายผลก่อนรัน
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-7">คัดลอกโค้ดเต็ม</button><a href="07_switch/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>เริ่มสัปดาห์ใหม่
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เปลี่ยน day เป็น &quot;อาทิตย์&quot; และ &quot;พุธ&quot; แล้วทำนายผลก่อนรัน</p></div><div><h3>วิธีรัน</h3><code>cd 07_switch</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="08_for" aria-labelledby="title-8">
+      <div class="lesson-heading"><span class="lesson-number">08</span><div><p class="group">ควบคุมการทำงาน</p><h2 id="title-8">ทำซ้ำด้วย for</h2></div></div>
+      <p class="lesson-intro">ใช้ for ทำงานหลายรอบ และสะสมผลรวมระหว่างทาง</p>
+      <p class="observation"><strong>ลองสังเกต</strong> ดูค่าเริ่มต้น เงื่อนไขหยุด และการเพิ่มค่า i ในหัวลูป</p>
+      
+      
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>func main() {
+	total := 0
+
+	// เริ่มที่ 1 ทำซ้ำขณะ i ไม่เกิน 5 และเพิ่ม i ทีละ 1
+	for i := 1; i &lt;= 5; i++ {
+		fmt.Println(&quot;รอบที่&quot;, i)
+		total += i
+	}
+
+	fmt.Println(&quot;ผลรวม 1 ถึง 5:&quot;, total)
+}</code></pre>
+      <template id="code-8">package main
+
+import &quot;fmt&quot;
+
+func main() {
+	total := 0
+
+	// เริ่มที่ 1 ทำซ้ำขณะ i ไม่เกิน 5 และเพิ่ม i ทีละ 1
+	for i := 1; i &lt;= 5; i++ {
+		fmt.Println(&quot;รอบที่&quot;, i)
+		total += i
+	}
+
+	fmt.Println(&quot;ผลรวม 1 ถึง 5:&quot;, total)
+}
+
+// แบบฝึก: เปลี่ยนให้บวกตั้งแต่ 1 ถึง 10 แล้วตรวจผลรวม
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-8">คัดลอกโค้ดเต็ม</button><a href="08_for/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>รอบที่ 1
+รอบที่ 2
+รอบที่ 3
+รอบที่ 4
+รอบที่ 5
+ผลรวม 1 ถึง 5: 15
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เปลี่ยนให้บวกตั้งแต่ 1 ถึง 10 แล้วตรวจผลรวม</p></div><div><h3>วิธีรัน</h3><code>cd 08_for</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="09_function" aria-labelledby="title-9">
+      <div class="lesson-heading"><span class="lesson-number">09</span><div><p class="group">จัดโค้ดและข้อมูล</p><h2 id="title-9">ฟังก์ชัน</h2></div></div>
+      <p class="lesson-intro">แยกกติกาผ่านคะแนนเป็นฟังก์ชันที่รับ int และคืน bool</p>
+      <p class="observation"><strong>ลองสังเกต</strong> การคืนค่าเปิดทางให้เรียกใช้กติกาเดิมกับคะแนนหลายค่า</p>
+      
+      
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>func main() {
+	score := 49
+	fmt.Println(&quot;คะแนน:&quot;, score)
+	fmt.Println(&quot;ผ่าน:&quot;, isPassing(score))
+}</code></pre>
+      <template id="code-9">package main
+
+import &quot;fmt&quot;
+
+// ฟังก์ชันรับคะแนน และคืนค่าจริงเมื่อผ่านเกณฑ์
+func isPassing(score int) bool {
+	return score &gt;= 50
+}
+
+func main() {
+	score := 49
+	fmt.Println(&quot;คะแนน:&quot;, score)
+	fmt.Println(&quot;ผ่าน:&quot;, isPassing(score))
+}
+
+// แบบฝึก: ลองส่งค่า 50 และ 51 เข้า isPassing
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-9">คัดลอกโค้ดเต็ม</button><a href="09_function/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>คะแนน: 49
+ผ่าน: false
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>ลองส่งค่า 50 และ 51 เข้า isPassing</p></div><div><h3>วิธีรัน</h3><code>cd 09_function</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="10_array" aria-labelledby="title-10">
+      <div class="lesson-heading"><span class="lesson-number">10</span><div><p class="group">จัดโค้ดและข้อมูล</p><h2 id="title-10">Array</h2></div></div>
+      <p class="lesson-intro">เก็บคะแนนสามค่าใน array ที่กำหนดจำนวนช่องไว้</p>
+      <p class="observation"><strong>ลองสังเกต</strong> index เริ่มที่ 0 และขนาด [3]int เป็นส่วนหนึ่งของชนิดข้อมูล</p>
+      
+      <figure class="concept-diagram"><div class="diagram-scroll"><svg viewBox="0 0 760 220" role="img" aria-label="Array มีขนาดคงที่. [3]int มี 3 ช่อง และ scores[0] คือ 49" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arrowhead-5a0313a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#087da4"/></marker></defs>
+    <rect x="80" y="55" width="130" height="82" rx="10" class="diagram-box"/><text x="145.0" y="92" class="diagram-main">49</text><text x="145.0" y="116" class="diagram-detail">index 0</text><rect x="235" y="55" width="130" height="82" rx="10" class="diagram-box"/><text x="300.0" y="92" class="diagram-main">50</text><text x="300.0" y="116" class="diagram-detail">index 1</text><rect x="390" y="55" width="130" height="82" rx="10" class="diagram-box"/><text x="455.0" y="92" class="diagram-main">51</text><text x="455.0" y="116" class="diagram-detail">index 2</text><text x="380" y="182" class="diagram-detail">len(scores) = 3</text></svg></div><figcaption><strong>Array มีขนาดคงที่</strong> [3]int มี 3 ช่อง และ scores[0] คือ 49</figcaption></figure>
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>func main() {
+	// [3]int เป็น array ที่มีช่องจำนวนคงที่ 3 ช่อง
+	scores := [3]int{49, 50, 51}
+	fmt.Println(&quot;คะแนนคนแรก:&quot;, scores[0])
+	fmt.Println(&quot;จำนวนคะแนน:&quot;, len(scores))
+
+	for index, score := range scores {
+		fmt.Println(&quot;คนที่&quot;, index+1, &quot;ได้&quot;, score)
+	}
+}</code></pre>
+      <template id="code-10">package main
+
+import &quot;fmt&quot;
+
+func main() {
+	// [3]int เป็น array ที่มีช่องจำนวนคงที่ 3 ช่อง
+	scores := [3]int{49, 50, 51}
+	fmt.Println(&quot;คะแนนคนแรก:&quot;, scores[0])
+	fmt.Println(&quot;จำนวนคะแนน:&quot;, len(scores))
+
+	for index, score := range scores {
+		fmt.Println(&quot;คนที่&quot;, index+1, &quot;ได้&quot;, score)
+	}
+}
+
+// แบบฝึก: เปลี่ยนคะแนนคนที่สอง แล้วดูผลลัพธ์
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-10">คัดลอกโค้ดเต็ม</button><a href="10_array/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>คะแนนคนแรก: 49
+จำนวนคะแนน: 3
+คนที่ 1 ได้ 49
+คนที่ 2 ได้ 50
+คนที่ 3 ได้ 51
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เปลี่ยนคะแนนคนที่สอง แล้วดูผลลัพธ์</p></div><div><h3>วิธีรัน</h3><code>cd 10_array</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="11_slice" aria-labelledby="title-11">
+      <div class="lesson-heading"><span class="lesson-number">11</span><div><p class="group">จัดโค้ดและข้อมูล</p><h2 id="title-11">Slice</h2></div></div>
+      <p class="lesson-intro">เก็บรายการคะแนนที่เพิ่มจำนวนสมาชิกด้วย append ได้</p>
+      <p class="observation"><strong>ลองสังเกต</strong> append คืน slice ใหม่ที่ต้องนำมากำหนดให้ตัวแปรเดิม</p>
+      
+      <figure class="concept-diagram"><div class="diagram-scroll"><svg viewBox="0 0 760 220" role="img" aria-label="Slice เพิ่มสมาชิกได้. append(scores, 40) ทำให้รายการมี 4 ค่า" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arrowhead-1fd0a3d5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#087da4"/></marker></defs>
+    <rect x="35" y="35" width="295" height="82" rx="10" class="diagram-box"/><text x="182.5" y="72" class="diagram-main">49   50   51</text><text x="182.5" y="96" class="diagram-detail">[]int เริ่มต้น 3 ค่า</text><path d="M340 76 L420 76" class="diagram-arrow" marker-end="url(#arrowhead-1fd0a3d5)"/><text x="380.0" y="67" class="diagram-detail">append 40</text><rect x="430" y="35" width="295" height="82" rx="10" class="diagram-box"/><text x="577.5" y="72" class="diagram-main">49   50   51   40</text><text x="577.5" y="96" class="diagram-detail">หลัง append มี 4 ค่า</text></svg></div><figcaption><strong>Slice เพิ่มสมาชิกได้</strong> append(scores, 40) ทำให้รายการมี 4 ค่า</figcaption></figure>
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>func main() {
+	// []int เป็น slice ที่เพิ่มสมาชิกได้
+	scores := []int{49, 50, 51}
+	scores = append(scores, 40)
+
+	fmt.Println(&quot;คะแนนทั้งหมด:&quot;, scores)
+	fmt.Println(&quot;จำนวนคน:&quot;, len(scores))
+	for _, score := range scores {
+		fmt.Println(&quot;คะแนน:&quot;, score)
+	}
+}</code></pre>
+      <template id="code-11">package main
+
+import &quot;fmt&quot;
+
+func main() {
+	// []int เป็น slice ที่เพิ่มสมาชิกได้
+	scores := []int{49, 50, 51}
+	scores = append(scores, 40)
+
+	fmt.Println(&quot;คะแนนทั้งหมด:&quot;, scores)
+	fmt.Println(&quot;จำนวนคน:&quot;, len(scores))
+	for _, score := range scores {
+		fmt.Println(&quot;คะแนน:&quot;, score)
+	}
+}
+
+// แบบฝึก: เพิ่มคะแนนอีกหนึ่งค่า แล้วดูจำนวนคน
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-11">คัดลอกโค้ดเต็ม</button><a href="11_slice/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>คะแนนทั้งหมด: [49 50 51 40]
+จำนวนคน: 4
+คะแนน: 49
+คะแนน: 50
+คะแนน: 51
+คะแนน: 40
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เพิ่มคะแนนอีกหนึ่งค่า แล้วดูจำนวนคน</p></div><div><h3>วิธีรัน</h3><code>cd 11_slice</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="12_map" aria-labelledby="title-12">
+      <div class="lesson-heading"><span class="lesson-number">12</span><div><p class="group">จัดโค้ดและข้อมูล</p><h2 id="title-12">Map</h2></div></div>
+      <p class="lesson-intro">จับคู่ชื่อกับคะแนน และตรวจว่าพบชื่อก่อนใช้ค่า</p>
+      <p class="observation"><strong>ลองสังเกต</strong> การอ่าน map แบบสองค่าจะได้คะแนนและ found</p>
+      
+      <figure class="concept-diagram"><div class="diagram-scroll"><svg viewBox="0 0 760 220" role="img" aria-label="Map จับคู่ชื่อกับคะแนน. ค้นชื่อฟ้าแล้วได้คะแนน 81 และ found เป็น true" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arrowhead-dd32164e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#087da4"/></marker></defs>
+    <rect x="35" y="12" width="210" height="82" rx="10" class="diagram-box"/><text x="140.0" y="49" class="diagram-main">มะลิ</text><text x="140.0" y="73" class="diagram-detail">75</text><rect x="275" y="12" width="210" height="82" rx="10" class="diagram-box"/><text x="380.0" y="49" class="diagram-main">ต้น</text><text x="380.0" y="73" class="diagram-detail">49 → 50</text><rect x="515" y="12" width="210" height="82" rx="10" class="diagram-box"/><text x="620.0" y="49" class="diagram-main">ฟ้า</text><text x="620.0" y="73" class="diagram-detail">เพิ่มใหม่ 81</text><text x="380" y="165" class="diagram-detail">scores["ฟ้า"] → 81, true · len(scores) = 3</text></svg></div><figcaption><strong>Map จับคู่ชื่อกับคะแนน</strong> ค้นชื่อฟ้าแล้วได้คะแนน 81 และ found เป็น true</figcaption></figure>
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>func main() {
+	// map จับคู่ชื่อกับคะแนน
+	scores := map[string]int{&quot;มะลิ&quot;: 75, &quot;ต้น&quot;: 49}
+	fmt.Println(&quot;คะแนนมะลิ:&quot;, scores[&quot;มะลิ&quot;])
+
+	scores[&quot;ต้น&quot;] = 50
+	scores[&quot;ฟ้า&quot;] = 81
+
+	// ตรวจว่ามีชื่อนี้อยู่จริงก่อนใช้คะแนน
+	score, found := scores[&quot;ฟ้า&quot;]
+	fmt.Println(&quot;พบฟ้า:&quot;, found, &quot;คะแนน:&quot;, score)
+	fmt.Println(&quot;จำนวนคน:&quot;, len(scores))
+}</code></pre>
+      <template id="code-12">package main
+
+import &quot;fmt&quot;
+
+func main() {
+	// map จับคู่ชื่อกับคะแนน
+	scores := map[string]int{&quot;มะลิ&quot;: 75, &quot;ต้น&quot;: 49}
+	fmt.Println(&quot;คะแนนมะลิ:&quot;, scores[&quot;มะลิ&quot;])
+
+	scores[&quot;ต้น&quot;] = 50
+	scores[&quot;ฟ้า&quot;] = 81
+
+	// ตรวจว่ามีชื่อนี้อยู่จริงก่อนใช้คะแนน
+	score, found := scores[&quot;ฟ้า&quot;]
+	fmt.Println(&quot;พบฟ้า:&quot;, found, &quot;คะแนน:&quot;, score)
+	fmt.Println(&quot;จำนวนคน:&quot;, len(scores))
+}
+
+// แบบฝึก: ลองค้นชื่อที่ไม่มีใน map แล้วดูค่า found
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-12">คัดลอกโค้ดเต็ม</button><a href="12_map/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>คะแนนมะลิ: 75
+พบฟ้า: true คะแนน: 81
+จำนวนคน: 3
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>ลองค้นชื่อที่ไม่มีใน map แล้วดูค่า found</p></div><div><h3>วิธีรัน</h3><code>cd 12_map</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="13_struct" aria-labelledby="title-13">
+      <div class="lesson-heading"><span class="lesson-number">13</span><div><p class="group">จัดโค้ดและข้อมูล</p><h2 id="title-13">Struct</h2></div></div>
+      <p class="lesson-intro">รวมชื่อและคะแนนของนักเรียนไว้ในข้อมูลก้อนเดียว</p>
+      <p class="observation"><strong>ลองสังเกต</strong> เข้าถึงแต่ละ field ด้วยจุด เช่น student.Score</p>
+      
+      
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>package main
+
+import &quot;fmt&quot;
+
+// struct รวมข้อมูลของนักเรียนหนึ่งคนไว้ด้วยกัน
+type Student struct {
+	Name  string
+	Score int
+}
+
+func main() {
+	student := Student{Name: &quot;มะลิ&quot;, Score: 75}
+	fmt.Println(&quot;ชื่อ:&quot;, student.Name)
+	fmt.Println(&quot;คะแนน:&quot;, student.Score)
+
+	student.Score = 80
+	fmt.Println(&quot;คะแนนใหม่:&quot;, student.Score)
+}
+
+// แบบฝึก: สร้าง Student อีกคนและพิมพ์ชื่อกับคะแนน</code></pre>
+      <template id="code-13">package main
+
+import &quot;fmt&quot;
+
+// struct รวมข้อมูลของนักเรียนหนึ่งคนไว้ด้วยกัน
+type Student struct {
+	Name  string
+	Score int
+}
+
+func main() {
+	student := Student{Name: &quot;มะลิ&quot;, Score: 75}
+	fmt.Println(&quot;ชื่อ:&quot;, student.Name)
+	fmt.Println(&quot;คะแนน:&quot;, student.Score)
+
+	student.Score = 80
+	fmt.Println(&quot;คะแนนใหม่:&quot;, student.Score)
+}
+
+// แบบฝึก: สร้าง Student อีกคนและพิมพ์ชื่อกับคะแนน
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-13">คัดลอกโค้ดเต็ม</button><a href="13_struct/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>ชื่อ: มะลิ
+คะแนน: 75
+คะแนนใหม่: 80
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>สร้าง Student อีกคนและพิมพ์ชื่อกับคะแนน</p></div><div><h3>วิธีรัน</h3><code>cd 13_struct</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="14_method" aria-labelledby="title-14">
+      <div class="lesson-heading"><span class="lesson-number">14</span><div><p class="group">จัดโค้ดและข้อมูล</p><h2 id="title-14">Method</h2></div></div>
+      <p class="lesson-intro">ผูกการตรวจคะแนนเข้ากับ Student ผ่าน method</p>
+      <p class="observation"><strong>ลองสังเกต</strong> receiver ทำให้เรียก student.IsPassing() ได้</p>
+      
+      
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>package main
+
+import &quot;fmt&quot;
+
+type Student struct {
+	Name  string
+	Score int
+}
+
+// Method คือฟังก์ชันที่ผูกกับชนิดข้อมูล Student
+func (student Student) IsPassing() bool {
+	return student.Score &gt;= 50
+}
+
+func main() {
+	student := Student{Name: &quot;มะลิ&quot;, Score: 50}
+	fmt.Println(student.Name, &quot;ผ่าน:&quot;, student.IsPassing())
+}
+
+// แบบฝึก: เปลี่ยน Score เป็น 49 แล้วดูผล</code></pre>
+      <template id="code-14">package main
+
+import &quot;fmt&quot;
+
+type Student struct {
+	Name  string
+	Score int
+}
+
+// Method คือฟังก์ชันที่ผูกกับชนิดข้อมูล Student
+func (student Student) IsPassing() bool {
+	return student.Score &gt;= 50
+}
+
+func main() {
+	student := Student{Name: &quot;มะลิ&quot;, Score: 50}
+	fmt.Println(student.Name, &quot;ผ่าน:&quot;, student.IsPassing())
+}
+
+// แบบฝึก: เปลี่ยน Score เป็น 49 แล้วดูผล
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-14">คัดลอกโค้ดเต็ม</button><a href="14_method/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>มะลิ ผ่าน: true
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เปลี่ยน Score เป็น 49 แล้วดูผล</p></div><div><h3>วิธีรัน</h3><code>cd 14_method</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="15_pointer" aria-labelledby="title-15">
+      <div class="lesson-heading"><span class="lesson-number">15</span><div><p class="group">จัดโค้ดและข้อมูล</p><h2 id="title-15">Pointer</h2></div></div>
+      <p class="lesson-intro">ใช้ pointer receiver เมื่อต้องการแก้ข้อมูล Student ตัวเดิม</p>
+      <p class="observation"><strong>ลองสังเกต</strong> หลัง AddPoints คะแนนของ student เปลี่ยนจริง</p>
+      
+      <figure class="concept-diagram"><div class="diagram-scroll"><svg viewBox="0 0 760 220" role="img" aria-label="Pointer แก้ข้อมูลตัวเดิม. method ที่รับ *Student เพิ่มคะแนนของ student จาก 45 เป็น 50" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arrowhead-d02a3707" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#087da4"/></marker></defs>
+    <rect x="30" y="45" width="225" height="82" rx="10" class="diagram-box"/><text x="142.5" y="82" class="diagram-main">student</text><text x="142.5" y="106" class="diagram-detail">มะลิ · 45 คะแนน</text><path d="M265 86 L480 86" class="diagram-arrow" marker-end="url(#arrowhead-d02a3707)"/><text x="372.5" y="77" class="diagram-detail">AddPoints(5)</text><rect x="490" y="45" width="225" height="82" rx="10" class="diagram-box"/><text x="602.5" y="82" class="diagram-main">student ตัวเดิม</text><text x="602.5" y="106" class="diagram-detail">มะลิ · 50 คะแนน</text></svg></div><figcaption><strong>Pointer แก้ข้อมูลตัวเดิม</strong> method ที่รับ *Student เพิ่มคะแนนของ student จาก 45 เป็น 50</figcaption></figure>
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>package main
+
+import &quot;fmt&quot;
+
+type Student struct {
+	Name  string
+	Score int
+}
+
+// *Student ทำให้ method เปลี่ยนข้อมูลของตัวเดิมได้
+func (student *Student) AddPoints(points int) {
+	student.Score += points
+}
+
+func main() {
+	student := Student{Name: &quot;มะลิ&quot;, Score: 45}
+	student.AddPoints(5)
+	fmt.Println(student.Name, &quot;ได้&quot;, student.Score, &quot;คะแนน&quot;)
+}
+
+// แบบฝึก: เปลี่ยนคะแนนเริ่มต้นหรือคะแนนที่เพิ่ม แล้วดูผล</code></pre>
+      <template id="code-15">package main
+
+import &quot;fmt&quot;
+
+type Student struct {
+	Name  string
+	Score int
+}
+
+// *Student ทำให้ method เปลี่ยนข้อมูลของตัวเดิมได้
+func (student *Student) AddPoints(points int) {
+	student.Score += points
+}
+
+func main() {
+	student := Student{Name: &quot;มะลิ&quot;, Score: 45}
+	student.AddPoints(5)
+	fmt.Println(student.Name, &quot;ได้&quot;, student.Score, &quot;คะแนน&quot;)
+}
+
+// แบบฝึก: เปลี่ยนคะแนนเริ่มต้นหรือคะแนนที่เพิ่ม แล้วดูผล
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-15">คัดลอกโค้ดเต็ม</button><a href="15_pointer/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>มะลิ ได้ 50 คะแนน
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เปลี่ยนคะแนนเริ่มต้นหรือคะแนนที่เพิ่ม แล้วดูผล</p></div><div><h3>วิธีรัน</h3><code>cd 15_pointer</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="16_interface" aria-labelledby="title-16">
+      <div class="lesson-heading"><span class="lesson-number">16</span><div><p class="group">จัดโค้ดและข้อมูล</p><h2 id="title-16">Interface</h2></div></div>
+      <p class="lesson-intro">กำหนดความสามารถที่ต้องมีด้วย method แล้วส่งค่าที่ทำตามเงื่อนไขเข้าไปใช้</p>
+      <p class="observation"><strong>ลองสังเกต</strong> Student ใช้เป็น Describer ได้เพราะมี Describe() string</p>
+      
+      <figure class="concept-diagram"><div class="diagram-scroll"><svg viewBox="0 0 760 220" role="img" aria-label="Interface ดูจาก method. Student ใช้เป็น Describer ได้เพราะมี Describe() string" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arrowhead-d102c690" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#087da4"/></marker></defs>
+    <rect x="25" y="45" width="205" height="82" rx="10" class="diagram-box"/><text x="127.5" y="82" class="diagram-main">Student</text><text x="127.5" y="106" class="diagram-detail">Describe() string</text><path d="M240 86 L490 86" class="diagram-arrow" marker-end="url(#arrowhead-d102c690)"/><text x="365.0" y="77" class="diagram-detail">ตรงตาม method</text><rect x="500" y="45" width="225" height="82" rx="10" class="diagram-box"/><text x="612.5" y="82" class="diagram-main">Describer</text><text x="612.5" y="106" class="diagram-detail">printDescription รับได้</text></svg></div><figcaption><strong>Interface ดูจาก method</strong> Student ใช้เป็น Describer ได้เพราะมี Describe() string</figcaption></figure>
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>package main
+
+import &quot;fmt&quot;
+
+// ใครก็ตามที่มี Describe() string สามารถใช้เป็น Describer ได้
+type Describer interface {
+	Describe() string
+}
+
+type Student struct {
+	Name string
+}
+
+func (student Student) Describe() string {
+	return &quot;นักเรียนชื่อ &quot; + student.Name
+}
+
+func printDescription(item Describer) {
+	fmt.Println(item.Describe())
+}
+
+func main() {
+	printDescription(Student{Name: &quot;มะลิ&quot;})
+}</code></pre>
+      <template id="code-16">package main
+
+import &quot;fmt&quot;
+
+// ใครก็ตามที่มี Describe() string สามารถใช้เป็น Describer ได้
+type Describer interface {
+	Describe() string
+}
+
+type Student struct {
+	Name string
+}
+
+func (student Student) Describe() string {
+	return &quot;นักเรียนชื่อ &quot; + student.Name
+}
+
+func printDescription(item Describer) {
+	fmt.Println(item.Describe())
+}
+
+func main() {
+	printDescription(Student{Name: &quot;มะลิ&quot;})
+}
+
+// แบบฝึก: เปลี่ยนชื่อ แล้วลองอธิบายว่า Student ใช้เป็น Describer ได้อย่างไร
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-16">คัดลอกโค้ดเต็ม</button><a href="16_interface/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>นักเรียนชื่อ มะลิ
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เปลี่ยนชื่อ แล้วลองอธิบายว่า Student ใช้เป็น Describer ได้อย่างไร</p></div><div><h3>วิธีรัน</h3><code>cd 16_interface</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="17_error" aria-labelledby="title-17">
+      <div class="lesson-heading"><span class="lesson-number">17</span><div><p class="group">จัดโค้ดและข้อมูล</p><h2 id="title-17">Error</h2></div></div>
+      <p class="lesson-intro">คืน error เมื่อคะแนนไม่อยู่ในช่วงที่รับได้ แล้วตรวจ err ก่อนใช้ผล</p>
+      <p class="observation"><strong>ลองสังเกต</strong> ค่า nil หมายถึงไม่มีข้อผิดพลาด</p>
+      
+      
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>package main
+
+import (
+	&quot;errors&quot;
+	&quot;fmt&quot;
+)
+
+// คืน error เมื่อคะแนนอยู่นอกช่วงที่รับได้
+func grade(score int) (string, error) {
+	if score &lt; 0 || score &gt; 100 {
+		return &quot;&quot;, errors.New(&quot;คะแนนต้องอยู่ระหว่าง 0 ถึง 100&quot;)
+	}
+	if score &gt;= 50 {
+		return &quot;ผ่าน&quot;, nil
+	}
+	return &quot;ไม่ผ่าน&quot;, nil
+}
+
+func main() {
+	result, err := grade(120)
+	if err != nil {
+		fmt.Println(&quot;ข้อผิดพลาด:&quot;, err)
+		return
+	}</code></pre>
+      <template id="code-17">package main
+
+import (
+	&quot;errors&quot;
+	&quot;fmt&quot;
+)
+
+// คืน error เมื่อคะแนนอยู่นอกช่วงที่รับได้
+func grade(score int) (string, error) {
+	if score &lt; 0 || score &gt; 100 {
+		return &quot;&quot;, errors.New(&quot;คะแนนต้องอยู่ระหว่าง 0 ถึง 100&quot;)
+	}
+	if score &gt;= 50 {
+		return &quot;ผ่าน&quot;, nil
+	}
+	return &quot;ไม่ผ่าน&quot;, nil
+}
+
+func main() {
+	result, err := grade(120)
+	if err != nil {
+		fmt.Println(&quot;ข้อผิดพลาด:&quot;, err)
+		return
+	}
+	fmt.Println(&quot;ผล:&quot;, result)
+}
+
+// แบบฝึก: ลองคะแนน -1, 49, 50 และ 100
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-17">คัดลอกโค้ดเต็ม</button><a href="17_error/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>ข้อผิดพลาด: คะแนนต้องอยู่ระหว่าง 0 ถึง 100
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>ลองคะแนน -1, 49, 50 และ 100</p></div><div><h3>วิธีรัน</h3><code>cd 17_error</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="18_module_package" aria-labelledby="title-18">
+      <div class="lesson-heading"><span class="lesson-number">18</span><div><p class="group">ใช้งานจริง</p><h2 id="title-18">Module และ package</h2></div></div>
+      <p class="lesson-intro">แยกการสรุปคะแนนไว้ใน package report แล้วเรียกจาก main</p>
+      <p class="observation"><strong>ลองสังเกต</strong> ชื่อ Result ขึ้นต้นด้วยตัวใหญ่เพื่อให้ package อื่นเรียกใช้ได้</p>
+      
+      <figure class="concept-diagram"><div class="diagram-scroll"><svg viewBox="0 0 760 220" role="img" aria-label="เรียกข้าม package. main เรียก Result จาก report แล้วรับข้อความสรุปกลับมา" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arrowhead-45145d91" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#087da4"/></marker></defs>
+    <rect x="25" y="45" width="205" height="82" rx="10" class="diagram-box"/><text x="127.5" y="82" class="diagram-main">package main</text><text x="127.5" y="106" class="diagram-detail">main.go</text><path d="M240 86 L490 86" class="diagram-arrow" marker-end="url(#arrowhead-45145d91)"/><text x="365.0" y="77" class="diagram-detail">report.Result</text><rect x="500" y="45" width="225" height="82" rx="10" class="diagram-box"/><text x="612.5" y="82" class="diagram-main">package report</text><text x="612.5" y="106" class="diagram-detail">มะลิ ได้ 75 คะแนน: ผ่าน</text></svg></div><figcaption><strong>เรียกข้าม package</strong> main เรียก Result จาก report แล้วรับข้อความสรุปกลับมา</figcaption></figure>
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>package main
+
+import (
+	&quot;fmt&quot;
+
+	&quot;example.com/go-course/18_module_package/report&quot;
+)
+
+func main() {
+	fmt.Println(report.Result(&quot;มะลิ&quot;, 75))
+}
+
+// แบบฝึก: เปลี่ยนคะแนนเป็น 49 แล้วดูข้อความจาก package report</code></pre>
+      <template id="code-18">package main
+
+import (
+	&quot;fmt&quot;
+
+	&quot;example.com/go-course/18_module_package/report&quot;
+)
+
+func main() {
+	fmt.Println(report.Result(&quot;มะลิ&quot;, 75))
+}
+
+// แบบฝึก: เปลี่ยนคะแนนเป็น 49 แล้วดูข้อความจาก package report
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-18">คัดลอกโค้ดเต็ม</button><a href="18_module_package/main.go">เปิด main.go</a></div>
+      <p class="extra-file">บทนี้มีอีกไฟล์สำหรับ package report <a href="18_module_package/report/report.go">เปิด report.go</a></p>
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>มะลิ ได้ 75 คะแนน: ผ่าน
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เปลี่ยนคะแนนเป็น 49 แล้วดูข้อความจาก package report</p></div><div><h3>วิธีรัน</h3><code>cd 18_module_package</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="19_file" aria-labelledby="title-19">
+      <div class="lesson-heading"><span class="lesson-number">19</span><div><p class="group">ใช้งานจริง</p><h2 id="title-19">อ่านและเขียนไฟล์</h2></div></div>
+      <p class="lesson-intro">เขียนข้อมูลลงไฟล์ชั่วคราว อ่านกลับมา และจัดการข้อผิดพลาด</p>
+      <p class="observation"><strong>ลองสังเกต</strong> ทุกการทำงานกับไฟล์อาจผิดพลาด จึงต้องตรวจ err</p>
+      
+      
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>func main() {
+	// เขียนไฟล์ชั่วคราว แล้วลบเมื่อโปรแกรมจบ
+	file, err := os.CreateTemp(&quot;&quot;, &quot;go-course-*.txt&quot;)
+	if err != nil {
+		fmt.Println(&quot;สร้างไฟล์ไม่สำเร็จ:&quot;, err)
+		return
+	}
+	defer os.Remove(file.Name())
+
+	_, err = file.WriteString(&quot;มะลิ,75\n&quot;)
+	if err != nil {
+		file.Close()
+		fmt.Println(&quot;เขียนไฟล์ไม่สำเร็จ:&quot;, err)
+		return
+	}
+	if err := file.Close(); err != nil {
+		fmt.Println(&quot;ปิดไฟล์ไม่สำเร็จ:&quot;, err)
+		return</code></pre>
+      <template id="code-19">package main
+
+import (
+	&quot;fmt&quot;
+	&quot;os&quot;
+)
+
+func main() {
+	// เขียนไฟล์ชั่วคราว แล้วลบเมื่อโปรแกรมจบ
+	file, err := os.CreateTemp(&quot;&quot;, &quot;go-course-*.txt&quot;)
+	if err != nil {
+		fmt.Println(&quot;สร้างไฟล์ไม่สำเร็จ:&quot;, err)
+		return
+	}
+	defer os.Remove(file.Name())
+
+	_, err = file.WriteString(&quot;มะลิ,75\n&quot;)
+	if err != nil {
+		file.Close()
+		fmt.Println(&quot;เขียนไฟล์ไม่สำเร็จ:&quot;, err)
+		return
+	}
+	if err := file.Close(); err != nil {
+		fmt.Println(&quot;ปิดไฟล์ไม่สำเร็จ:&quot;, err)
+		return
+	}
+
+	content, err := os.ReadFile(file.Name())
+	if err != nil {
+		fmt.Println(&quot;อ่านไฟล์ไม่สำเร็จ:&quot;, err)
+		return
+	}
+	fmt.Print(string(content))
+}
+
+// แบบฝึก: เปลี่ยนข้อความที่เขียนลงไฟล์ แล้วดูข้อความที่อ่านกลับมา
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-19">คัดลอกโค้ดเต็ม</button><a href="19_file/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>มะลิ,75
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เปลี่ยนข้อความที่เขียนลงไฟล์ แล้วดูข้อความที่อ่านกลับมา</p></div><div><h3>วิธีรัน</h3><code>cd 19_file</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="20_final_exercise" aria-labelledby="title-20">
+      <div class="lesson-heading"><span class="lesson-number">20</span><div><p class="group">ใช้งานจริง</p><h2 id="title-20">แบบฝึกสรุปคะแนน</h2></div></div>
+      <p class="lesson-intro">รวม slice, struct, method และ map เพื่อสรุปจำนวนคนผ่าน</p>
+      <p class="observation"><strong>ลองสังเกต</strong> เพิ่มนักเรียนหนึ่งคนแล้วตรวจว่ายอดเปลี่ยนตามข้อมูล</p>
+      
+      
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>package main
+
+import &quot;fmt&quot;
+
+type Student struct {
+	Name  string
+	Score int
+}
+
+func (student Student) IsPassing() bool {
+	return student.Score &gt;= 50
+}
+
+func main() {
+	students := []Student{
+		{Name: &quot;มะลิ&quot;, Score: 49},
+		{Name: &quot;ต้น&quot;, Score: 50},
+		{Name: &quot;ฟ้า&quot;, Score: 51},
+	}
+
+	counts := map[string]int{&quot;ผ่าน&quot;: 0, &quot;ไม่ผ่าน&quot;: 0}
+	for _, student := range students {
+		status := &quot;ไม่ผ่าน&quot;
+		if student.IsPassing() {</code></pre>
+      <template id="code-20">package main
+
+import &quot;fmt&quot;
+
+type Student struct {
+	Name  string
+	Score int
+}
+
+func (student Student) IsPassing() bool {
+	return student.Score &gt;= 50
+}
+
+func main() {
+	students := []Student{
+		{Name: &quot;มะลิ&quot;, Score: 49},
+		{Name: &quot;ต้น&quot;, Score: 50},
+		{Name: &quot;ฟ้า&quot;, Score: 51},
+	}
+
+	counts := map[string]int{&quot;ผ่าน&quot;: 0, &quot;ไม่ผ่าน&quot;: 0}
+	for _, student := range students {
+		status := &quot;ไม่ผ่าน&quot;
+		if student.IsPassing() {
+			status = &quot;ผ่าน&quot;
+		}
+		counts[status]++
+		fmt.Println(student.Name, student.Score, status)
+	}
+
+	fmt.Println(&quot;ผ่าน:&quot;, counts[&quot;ผ่าน&quot;], &quot;คน&quot;)
+	fmt.Println(&quot;ไม่ผ่าน:&quot;, counts[&quot;ไม่ผ่าน&quot;], &quot;คน&quot;)
+}
+
+// แบบฝึก: เพิ่มนักเรียนคะแนน 40 แล้วตรวจว่าสรุปเป็นผ่าน 2 ไม่ผ่าน 2
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-20">คัดลอกโค้ดเต็ม</button><a href="20_final_exercise/main.go">เปิด main.go</a></div>
+      
+      <div class="output"><h3>ผลลัพธ์ตัวอย่าง</h3><pre>มะลิ 49 ไม่ผ่าน
+ต้น 50 ผ่าน
+ฟ้า 51 ผ่าน
+ผ่าน: 2 คน
+ไม่ผ่าน: 1 คน
+</pre></div>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เพิ่มนักเรียนคะแนน 40 แล้วตรวจว่าสรุปเป็นผ่าน 2 ไม่ผ่าน 2</p></div><div><h3>วิธีรัน</h3><code>cd 20_final_exercise</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="21_goroutine" aria-labelledby="title-21">
+      <div class="lesson-heading"><span class="lesson-number">21</span><div><p class="group">ทำงานพร้อมกัน</p><h2 id="title-21">Goroutine</h2></div></div>
+      <p class="lesson-intro">เริ่มเตรียมอาหารหลายรายการพร้อมกัน แล้วรอให้ครบด้วย WaitGroup</p>
+      <p class="observation"><strong>ลองสังเกต</strong> main ต้องรอให้งานเสร็จ ลำดับที่พิมพ์อาจเปลี่ยนได้</p>
+      
+      <figure class="concept-diagram"><div class="diagram-scroll"><svg viewBox="0 0 760 220" role="img" aria-label="Goroutine ทำงานพร้อมกัน. WaitGroup รอทั้งสามงานก่อน main แสดงข้อความสรุป ลำดับเสร็จอาจเปลี่ยนได้" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arrowhead-c1be1831" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#087da4"/></marker></defs>
+    <rect x="20" y="25" width="215" height="82" rx="10" class="diagram-box"/><text x="127.5" y="62" class="diagram-main">ข้าวผัด</text><text x="127.5" y="86" class="diagram-detail">30 ms</text><rect x="270" y="25" width="215" height="82" rx="10" class="diagram-box"/><text x="377.5" y="62" class="diagram-main">ไข่ดาว</text><text x="377.5" y="86" class="diagram-detail">10 ms</text><rect x="520" y="25" width="215" height="82" rx="10" class="diagram-box"/><text x="627.5" y="62" class="diagram-main">ต้มจืด</text><text x="627.5" y="86" class="diagram-detail">20 ms</text><text x="380" y="170" class="diagram-detail">jobs.Add(3) → เริ่ม 3 งาน → jobs.Wait() → สรุป</text></svg></div><figcaption><strong>Goroutine ทำงานพร้อมกัน</strong> WaitGroup รอทั้งสามงานก่อน main แสดงข้อความสรุป ลำดับเสร็จอาจเปลี่ยนได้</figcaption></figure>
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;sync&quot;
+	&quot;time&quot;
+)
+
+func prepare(name string, duration time.Duration, jobs *sync.WaitGroup) {
+	defer jobs.Done()    // แจ้งว่างานนี้เสร็จ แม้ฟังก์ชันจะจบก่อนกำหนด
+	time.Sleep(duration) // จำลองเวลาเตรียมอาหาร
+	fmt.Println(&quot;เสร็จแล้ว:&quot;, name)
+}
+
+func main() {
+	var jobs sync.WaitGroup
+
+	// Add ก่อนเริ่ม goroutine เพื่อให้ Wait รู้ว่ามีงานทั้งหมดกี่งาน
+	jobs.Add(3)
+	go prepare(&quot;ข้าวผัด&quot;, 30*time.Millisecond, &amp;jobs)
+	go prepare(&quot;ไข่ดาว&quot;, 10*time.Millisecond, &amp;jobs)
+	go prepare(&quot;ต้มจืด&quot;, 20*time.Millisecond, &amp;jobs)
+
+	jobs.Wait() // รอให้งานทั้งสามเสร็จก่อนจบ main</code></pre>
+      <template id="code-21">package main
+
+import (
+	&quot;fmt&quot;
+	&quot;sync&quot;
+	&quot;time&quot;
+)
+
+func prepare(name string, duration time.Duration, jobs *sync.WaitGroup) {
+	defer jobs.Done()    // แจ้งว่างานนี้เสร็จ แม้ฟังก์ชันจะจบก่อนกำหนด
+	time.Sleep(duration) // จำลองเวลาเตรียมอาหาร
+	fmt.Println(&quot;เสร็จแล้ว:&quot;, name)
+}
+
+func main() {
+	var jobs sync.WaitGroup
+
+	// Add ก่อนเริ่ม goroutine เพื่อให้ Wait รู้ว่ามีงานทั้งหมดกี่งาน
+	jobs.Add(3)
+	go prepare(&quot;ข้าวผัด&quot;, 30*time.Millisecond, &amp;jobs)
+	go prepare(&quot;ไข่ดาว&quot;, 10*time.Millisecond, &amp;jobs)
+	go prepare(&quot;ต้มจืด&quot;, 20*time.Millisecond, &amp;jobs)
+
+	jobs.Wait() // รอให้งานทั้งสามเสร็จก่อนจบ main
+	fmt.Println(&quot;อาหารครบ 3 รายการ&quot;)
+}
+
+// แบบฝึก: เพิ่มอาหารอีกหนึ่งรายการ แล้วปรับจำนวนใน Add ให้ตรง
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-21">คัดลอกโค้ดเต็ม</button><a href="21_goroutine/main.go">เปิด main.go</a></div>
+      
+      <p class="order-note">ลำดับอาหารที่เสร็จอาจต่างกันในแต่ละครั้ง แต่ต้องแสดงครบทุกงาน</p>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เพิ่มอาหารอีกหนึ่งรายการ แล้วปรับจำนวนใน Add ให้ตรง</p></div><div><h3>วิธีรัน</h3><code>cd 21_goroutine</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="22_channel" aria-labelledby="title-22">
+      <div class="lesson-heading"><span class="lesson-number">22</span><div><p class="group">ทำงานพร้อมกัน</p><h2 id="title-22">Channel</h2></div></div>
+      <p class="lesson-intro">ให้แต่ละงานส่งชื่ออาหารที่ทำเสร็จกลับมาทาง channel</p>
+      <p class="observation"><strong>ลองสังเกต</strong> ตัวอย่างรู้จำนวนงาน จึงรับค่าจาก channel ตามจำนวนนั้น</p>
+      
+      <figure class="concept-diagram"><div class="diagram-scroll"><svg viewBox="0 0 760 220" role="img" aria-label="Channel ส่งผลกลับ. งานแต่ละรายการส่งชื่อผ่าน channel และ main รับครบ 3 ค่า" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arrowhead-fd53ca82" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#087da4"/></marker></defs>
+    <rect x="20" y="45" width="210" height="82" rx="10" class="diagram-box"/><text x="125.0" y="82" class="diagram-main">3 goroutines</text><text x="125.0" y="106" class="diagram-detail">ส่งชื่ออาหาร</text><path d="M240 86 L310 86" class="diagram-arrow" marker-end="url(#arrowhead-fd53ca82)"/><rect x="320" y="45" width="130" height="82" rx="10" class="diagram-box"/><text x="385.0" y="82" class="diagram-main">channel</text><text x="385.0" y="106" class="diagram-detail">string</text><path d="M460 86 L530 86" class="diagram-arrow" marker-end="url(#arrowhead-fd53ca82)"/><rect x="540" y="45" width="195" height="82" rx="10" class="diagram-box"/><text x="637.5" y="82" class="diagram-main">main</text><text x="637.5" y="106" class="diagram-detail">รับ 3 ครั้ง</text></svg></div><figcaption><strong>Channel ส่งผลกลับ</strong> งานแต่ละรายการส่งชื่อผ่าน channel และ main รับครบ 3 ค่า</figcaption></figure>
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;time&quot;
+)
+
+func prepare(name string, duration time.Duration, finished chan&lt;- string) {
+	time.Sleep(duration)
+	finished &lt;- name // ส่งชื่ออาหารที่ทำเสร็จไปให้ main
+}
+
+func main() {
+	finished := make(chan string)
+
+	go prepare(&quot;ข้าวผัด&quot;, 30*time.Millisecond, finished)
+	go prepare(&quot;ไข่ดาว&quot;, 10*time.Millisecond, finished)
+	go prepare(&quot;ต้มจืด&quot;, 20*time.Millisecond, finished)
+
+	// รู้ว่ามี 3 งาน จึงรับค่าจาก channel 3 ครั้ง
+	for i := 0; i &lt; 3; i++ {
+		name := &lt;-finished
+		fmt.Println(&quot;เสร็จแล้ว:&quot;, name)
+	}</code></pre>
+      <template id="code-22">package main
+
+import (
+	&quot;fmt&quot;
+	&quot;time&quot;
+)
+
+func prepare(name string, duration time.Duration, finished chan&lt;- string) {
+	time.Sleep(duration)
+	finished &lt;- name // ส่งชื่ออาหารที่ทำเสร็จไปให้ main
+}
+
+func main() {
+	finished := make(chan string)
+
+	go prepare(&quot;ข้าวผัด&quot;, 30*time.Millisecond, finished)
+	go prepare(&quot;ไข่ดาว&quot;, 10*time.Millisecond, finished)
+	go prepare(&quot;ต้มจืด&quot;, 20*time.Millisecond, finished)
+
+	// รู้ว่ามี 3 งาน จึงรับค่าจาก channel 3 ครั้ง
+	for i := 0; i &lt; 3; i++ {
+		name := &lt;-finished
+		fmt.Println(&quot;เสร็จแล้ว:&quot;, name)
+	}
+	fmt.Println(&quot;อาหารครบ 3 รายการ&quot;)
+}
+
+// แบบฝึก: เพิ่มอาหารอีกหนึ่งรายการ แล้วปรับจำนวนครั้งที่รับค่าให้ตรง
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-22">คัดลอกโค้ดเต็ม</button><a href="22_channel/main.go">เปิด main.go</a></div>
+      
+      <p class="order-note">ลำดับอาหารที่เสร็จอาจต่างกันในแต่ละครั้ง แต่ต้องแสดงครบทุกงาน</p>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เพิ่มอาหารอีกหนึ่งรายการ แล้วปรับจำนวนครั้งที่รับค่าให้ตรง</p></div><div><h3>วิธีรัน</h3><code>cd 22_channel</code><code>go run .</code></div></div>
+    </section>
+<section class="lesson" id="23_waitgroup" aria-labelledby="title-23">
+      <div class="lesson-heading"><span class="lesson-number">23</span><div><p class="group">ทำงานพร้อมกัน</p><h2 id="title-23">WaitGroup กับ channel</h2></div></div>
+      <p class="lesson-intro">รอทุกงาน ปิด channel แล้วรับผลจนหมดด้วย range</p>
+      <p class="observation"><strong>ลองสังเกต</strong> จำนวนอาหารเปลี่ยนได้ โดยไม่ต้องแก้จำนวนรอบที่รับผล</p>
+      
+      <figure class="concept-diagram"><div class="diagram-scroll"><svg viewBox="0 0 760 220" role="img" aria-label="รอ ส่งผล แล้วปิด channel. WaitGroup รอให้ทุกงานส่งเสร็จ จากนั้นปิด channel เพื่อให้ range จบ" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arrowhead-25c3ba1e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#087da4"/></marker></defs>
+    <rect x="15" y="45" width="190" height="82" rx="10" class="diagram-box"/><text x="110.0" y="82" class="diagram-main">งานทุกชิ้น</text><text x="110.0" y="106" class="diagram-detail">ส่งชื่อ</text><path d="M215 86 L285 86" class="diagram-arrow" marker-end="url(#arrowhead-25c3ba1e)"/><rect x="295" y="45" width="165" height="82" rx="10" class="diagram-box"/><text x="377.5" y="82" class="diagram-main">channel</text><text x="377.5" y="106" class="diagram-detail">ส่งผล</text><path d="M470 86 L540 86" class="diagram-arrow" marker-end="url(#arrowhead-25c3ba1e)"/><rect x="550" y="45" width="195" height="82" rx="10" class="diagram-box"/><text x="647.5" y="82" class="diagram-main">main</text><text x="647.5" y="106" class="diagram-detail">range รับจนปิด</text><text x="380" y="174" class="diagram-detail">jobs.Wait() → close(finished) → สรุปจำนวนที่รับ</text></svg></div><figcaption><strong>รอ ส่งผล แล้วปิด channel</strong> WaitGroup รอให้ทุกงานส่งเสร็จ จากนั้นปิด channel เพื่อให้ range จบ</figcaption></figure>
+      <div class="code-heading"><h3>ดูส่วนสำคัญของโค้ด</h3><span>main.go</span></div>
+      <pre class="snippet"><code>package main
+
+import (
+	&quot;fmt&quot;
+	&quot;sync&quot;
+	&quot;time&quot;
+)
+
+type Dish struct {
+	Name     string
+	Duration time.Duration
+}
+
+func prepare(dish Dish, finished chan&lt;- string, jobs *sync.WaitGroup) {
+	defer jobs.Done()
+	time.Sleep(dish.Duration)
+	finished &lt;- dish.Name
+}
+
+func main() {
+	dishes := []Dish{
+		{Name: &quot;ข้าวผัด&quot;, Duration: 30 * time.Millisecond},
+		{Name: &quot;ไข่ดาว&quot;, Duration: 10 * time.Millisecond},
+		{Name: &quot;ต้มจืด&quot;, Duration: 20 * time.Millisecond},</code></pre>
+      <template id="code-23">package main
+
+import (
+	&quot;fmt&quot;
+	&quot;sync&quot;
+	&quot;time&quot;
+)
+
+type Dish struct {
+	Name     string
+	Duration time.Duration
+}
+
+func prepare(dish Dish, finished chan&lt;- string, jobs *sync.WaitGroup) {
+	defer jobs.Done()
+	time.Sleep(dish.Duration)
+	finished &lt;- dish.Name
+}
+
+func main() {
+	dishes := []Dish{
+		{Name: &quot;ข้าวผัด&quot;, Duration: 30 * time.Millisecond},
+		{Name: &quot;ไข่ดาว&quot;, Duration: 10 * time.Millisecond},
+		{Name: &quot;ต้มจืด&quot;, Duration: 20 * time.Millisecond},
+	}
+
+	finished := make(chan string)
+	var jobs sync.WaitGroup
+
+	for _, dish := range dishes {
+		jobs.Add(1)
+		go prepare(dish, finished, &amp;jobs)
+	}
+
+	// ปิด channel เมื่อทุกงานส่งผลเสร็จแล้ว
+	go func() {
+		jobs.Wait()
+		close(finished)
+	}()
+
+	count := 0
+	for name := range finished { // หยุดเองเมื่อ channel ถูกปิด
+		fmt.Println(&quot;เสร็จแล้ว:&quot;, name)
+		count++
+	}
+	fmt.Println(&quot;อาหารครบ&quot;, count, &quot;รายการ&quot;)
+}
+
+// แบบฝึก: เพิ่มหรือลบอาหารใน dishes แล้วดูว่าจำนวนสรุปเปลี่ยนตาม
+</template>
+      <div class="code-actions"><button class="copy-button" type="button" data-code="code-23">คัดลอกโค้ดเต็ม</button><a href="23_waitgroup/main.go">เปิด main.go</a></div>
+      
+      <p class="order-note">ลำดับอาหารที่เสร็จอาจต่างกันในแต่ละครั้ง แต่ต้องแสดงครบทุกงาน</p>
+      <div class="practice"><div><h3>ลองทำเอง</h3><p>เพิ่มหรือลบอาหารใน dishes แล้วดูว่าจำนวนสรุปเปลี่ยนตาม</p></div><div><h3>วิธีรัน</h3><code>cd 23_waitgroup</code><code>go run .</code></div></div>
+    </section>
+</main></div><div class="status" role="status" aria-live="polite"></div>
+<script>
+const menuButton=document.querySelector('.menu-button');
+const sidebar=document.querySelector('.sidebar');
+menuButton.addEventListener('click',()=>{const open=sidebar.classList.toggle('open');menuButton.setAttribute('aria-expanded',String(open));});
+document.querySelectorAll('.toc a').forEach(link=>link.addEventListener('click',()=>{sidebar.classList.remove('open');menuButton.setAttribute('aria-expanded','false');}));
+const status=document.querySelector('.status');let statusTimer;
+function announce(message){status.textContent=message;status.classList.add('show');clearTimeout(statusTimer);statusTimer=setTimeout(()=>status.classList.remove('show'),3000);}
+async function copyText(value){if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(value);return;}const field=document.createElement('textarea');field.value=value;field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();const copied=document.execCommand('copy');field.remove();if(!copied)throw new Error('copy failed');}
+document.querySelectorAll('.copy-button').forEach(button=>button.addEventListener('click',async()=>{const source=document.getElementById(button.dataset.code).content.textContent;try{await copyText(source);announce('คัดลอกโค้ดเต็มแล้ว');}catch{announce('คัดลอกไม่ได้ กรุณาเปิด main.go แล้วคัดลอกโค้ด');}}));
+const links=[...document.querySelectorAll('.toc a')];const sections=[...document.querySelectorAll('.lesson')];
+if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{const visible=entries.filter(item=>item.isIntersecting).sort((a,b)=>b.intersectionRatio-a.intersectionRatio)[0];if(!visible)return;links.forEach(link=>{if(link.hash==='#'+visible.target.id)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');});},{rootMargin:'-15% 0px -65% 0px'});sections.forEach(section=>observer.observe(section));}
+</script>
+</body></html>
