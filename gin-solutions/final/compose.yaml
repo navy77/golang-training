@@ -1,12 +1,12 @@
 services:
   db:
-    image: postgres:16
+    image: postgres:17-trixie
     environment:
       POSTGRES_DB: todo
       POSTGRES_USER: todo
       POSTGRES_PASSWORD: todo
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:5435:5435"
     volumes:
       - todo-data:/var/lib/postgresql/data
       - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
