@@ -10,44 +10,55 @@
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 Copy-Item .env.example .env
-docker compose up -d</code></pre><p>เปลี่ยน <code>JWT_SECRET</code> ใน .env เป็นข้อความสุ่มยาวก่อนใช้งาน ห้าม commit ไฟล์ .env ค่าใน compose เป็นข้อมูลสำหรับฝึกบนเครื่องเท่านั้น หากพอร์ต 5432 ถูกใช้อยู่ให้ปรับ port และ DATABASE_URL ให้ตรงกัน</p><h3>ทำความรู้จักไฟล์ที่มีให้ใน starter</h3><ul><li><code>requirements.txt</code> ระบุไลบรารีที่ต้องติดตั้ง: FastAPI รับ HTTP, Uvicorn รันแอป, SQLAlchemy จัดการฐานข้อมูล, psycopg เชื่อม PostgreSQL และไลบรารีสำหรับ JWT กับ password hash ช่วยทำ Auth</li><li><code>.env.example</code> เป็นตัวอย่างค่าตั้งค่า ให้คัดลอกเป็น <code>.env</code> แล้วปรับค่าบนเครื่องของตน แอปจะอ่านไฟล์ .env แต่ไม่ควรแชร์ไฟล์ที่มี secret จริง</li><li><code>compose.yaml</code> สั่ง Docker สร้าง PostgreSQL สำหรับฝึก และใช้ volume เก็บข้อมูลเมื่อหยุด container; <code>docker compose stop</code> ไม่ลบข้อมูลใน volume</li><li><code>.gitignore</code> ระบุไฟล์ที่ Git ไม่ควรติดตาม เช่น .env และ virtual environment; ไฟล์ <code>__init__.py</code> ทำให้โฟลเดอร์เป็น Python package สำหรับ import</li></ul><h3>ภาพรวมการทำงาน</h3><p>เมื่อ client ส่ง HTTP request FastAPI เลือก router ตาม path แล้วใช้ schema ตรวจข้อมูลขาเข้า router ขอ session ผ่าน dependency แล้วเรียก service ซึ่งใช้ model อ่านหรือเขียน PostgreSQL ก่อนตอบ JSON หากสินค้าเปลี่ยน จะส่งเหตุการณ์ไปยัง client ที่กำลังฟัง SSE ด้วย</p><p>อ่านคำอธิบายของแต่ละไฟล์ก่อนเปิดกล่องโค้ด จากนั้นสร้างไฟล์ตาม path เมื่อคัดลอกครบในแต่ละบทให้รัน server และทำแบบฝึกของบทนั้นก่อน</p></section><section id="data"><h2>2. Config และ Database</h2><p>รวมค่าตั้งค่าและสร้าง connection pool จากนั้นตรวจการเชื่อมต่อ PostgreSQL ผ่าน lifespan ก่อนเริ่มรับ request</p><article class="file-lesson"><h3><code>app/config/settings.py</code></h3><p>ไฟล์นี้เป็นจุดรวมค่าตั้งค่าที่ไฟล์อื่นนำไปใช้ เช่น ที่อยู่ฐานข้อมูลและ secret สำหรับลงนาม JWT ทำให้ไม่ต้องเรียกอ่าน <code>os.environ</code> กระจายทั่วโปรเจกต์</p><ul><li><code>load_dotenv(..., override=False)</code> อ่านไฟล์ <code>fastapi/.env</code> โดยไม่ทับ environment variable ที่มีอยู่แล้ว ส่วน <code>parents[2]</code> ชี้จากไฟล์นี้กลับไปยังโฟลเดอร์ <code>fastapi/</code></li><li><code>os.environ["DATABASE_URL"]</code> และ <code>JWT_SECRET</code> เป็นค่าบังคับ หากขาดจะเริ่มแอปไม่ได้ ส่วน <code>os.getenv</code> กำหนดค่าเริ่มต้นให้ค่าที่ละได้</li><li><code>@dataclass(frozen=True)</code> รวมค่าไว้ในออบเจ็กต์ <code>settings</code> และป้องกันการแก้ฟิลด์หลังสร้าง <code>__post_init__</code> ตรวจระดับ log และขอบเขตของค่า pool ตั้งแต่เริ่มโปรแกรม</li></ul><p>ตัวอย่าง: หากตั้ง <code>DB_POOL_SIZE=5</code> ใน .env แต่ environment ของ process กำหนดเป็น 3 แอปจะใช้ 3</p><details class="file"><summary>เพิ่ม <code>app/config/settings.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/config/settings.py">import os
+docker compose up -d</code></pre><p>เปลี่ยน <code>JWT_SECRET</code> ใน .env เป็นข้อความสุ่มยาวก่อนใช้งาน ห้าม commit ไฟล์ .env ค่าใน compose เป็นข้อมูลสำหรับฝึกบนเครื่องเท่านั้น หากพอร์ต 5432 ถูกใช้อยู่ให้ปรับ port และ DATABASE_URL ให้ตรงกัน</p><h3>ทำความรู้จักไฟล์ที่มีให้ใน starter</h3><ul><li><code>requirements.txt</code> ระบุไลบรารีที่ต้องติดตั้ง: FastAPI รับ HTTP, Uvicorn รันแอป, SQLAlchemy จัดการฐานข้อมูล, psycopg เชื่อม PostgreSQL และไลบรารีสำหรับ JWT กับ password hash ช่วยทำ Auth</li><li><code>.env.example</code> เป็นตัวอย่างค่าตั้งค่า ให้คัดลอกเป็น <code>.env</code> แล้วปรับค่าบนเครื่องของตน แอปจะอ่านไฟล์ .env แต่ไม่ควรแชร์ไฟล์ที่มี secret จริง</li><li><code>compose.yaml</code> สั่ง Docker สร้าง PostgreSQL สำหรับฝึก และใช้ volume เก็บข้อมูลเมื่อหยุด container; <code>docker compose stop</code> ไม่ลบข้อมูลใน volume</li><li><code>.gitignore</code> ระบุไฟล์ที่ Git ไม่ควรติดตาม เช่น .env และ virtual environment; ไฟล์ <code>__init__.py</code> ทำให้โฟลเดอร์เป็น Python package สำหรับ import</li></ul><h3>ภาพรวมการทำงาน</h3><p>เมื่อ client ส่ง HTTP request FastAPI เลือก router ตาม path แล้วใช้ schema ตรวจข้อมูลขาเข้า router ขอ session ผ่าน dependency แล้วเรียก service ซึ่งใช้ model อ่านหรือเขียน PostgreSQL ก่อนตอบ JSON หากสินค้าเปลี่ยน จะส่งเหตุการณ์ไปยัง client ที่กำลังฟัง SSE ด้วย</p><p>อ่านคำอธิบายของแต่ละไฟล์ก่อนเปิดกล่องโค้ด จากนั้นสร้างไฟล์ตาม path เมื่อคัดลอกครบในแต่ละบทให้รัน server และทำแบบฝึกของบทนั้นก่อน</p></section><section id="data"><h2>2. Config และ Database</h2><p>รวมค่าตั้งค่าและสร้าง connection pool จากนั้นตรวจการเชื่อมต่อ PostgreSQL ผ่าน lifespan ก่อนเริ่มรับ request</p><article class="file-lesson"><h3><code>app/config/settings.py</code></h3><p>ไฟล์นี้เป็นจุดรวมค่าตั้งค่าที่ไฟล์อื่นนำไปใช้ เช่น ที่อยู่ฐานข้อมูลและ secret สำหรับลงนาม JWT ทำให้ไม่ต้องเรียกอ่าน <code>os.environ</code> กระจายทั่วโปรเจกต์</p><ul><li><code>load_dotenv(..., override=False)</code> อ่านไฟล์ <code>fastapi/.env</code> โดยไม่ทับ environment variable ที่มีอยู่แล้ว ส่วน <code>parents[2]</code> ชี้จากไฟล์นี้กลับไปยังโฟลเดอร์ <code>fastapi/</code></li><li><code>os.environ["DATABASE_URL"]</code> และ <code>JWT_SECRET</code> เป็นค่าบังคับ หากขาดจะเริ่มแอปไม่ได้ ส่วน <code>os.getenv</code> กำหนดค่าเริ่มต้นให้ค่าที่ละได้</li><li><code>@dataclass(frozen=True)</code> รวมค่าไว้ในออบเจ็กต์ <code>settings</code> และป้องกันการแก้ฟิลด์หลังสร้าง <code>__post_init__</code> ตรวจระดับ log และขอบเขตของค่า pool ตั้งแต่เริ่มโปรแกรม</li></ul><p>ตัวอย่าง: หากตั้ง <code>DB_POOL_SIZE=5</code> ใน .env แต่ environment ของ process กำหนดเป็น 3 แอปจะใช้ 3</p><details class="file"><summary>เพิ่ม <code>app/config/settings.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/config/settings.py"># อ่านค่าตั้งค่าจาก environment variables
+import os
+# รวมค่าตั้งค่าไว้ใน Settings ที่อ่านง่าย
 from dataclasses import dataclass
+# อ้างอิงตำแหน่งไฟล์ .env จากตำแหน่งไฟล์นี้
 from pathlib import Path
 
+# โหลดค่าจากไฟล์ .env เข้าสู่ environment
 from dotenv import load_dotenv
  
 # Read fastapi/.env even when the server is started from another directory.
-load_dotenv(Path(__file__).resolve().parents[2] / &quot;.env&quot;, override=False)
+load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
 
 @dataclass(frozen=True)
 class Settings:
-    database_url: str = os.environ[&quot;DATABASE_URL&quot;]
-    jwt_secret: str = os.environ[&quot;JWT_SECRET&quot;]
-    log_level: str = os.getenv(&quot;LOG_LEVEL&quot;, &quot;INFO&quot;).upper()
-    db_pool_size: int = int(os.getenv(&quot;DB_POOL_SIZE&quot;, &quot;5&quot;))
-    db_max_overflow: int = int(os.getenv(&quot;DB_MAX_OVERFLOW&quot;, &quot;5&quot;))
-    db_pool_timeout: int = int(os.getenv(&quot;DB_POOL_TIMEOUT&quot;, &quot;30&quot;))
-    db_connect_timeout: int = int(os.getenv(&quot;DB_CONNECT_TIMEOUT&quot;, &quot;5&quot;))
+    database_url: str = os.environ["DATABASE_URL"]
+    jwt_secret: str = os.environ["JWT_SECRET"]
+    log_level: str = os.getenv("LOG_LEVEL", "INFO").upper()
+    db_pool_size: int = int(os.getenv("DB_POOL_SIZE", "5"))
+    db_max_overflow: int = int(os.getenv("DB_MAX_OVERFLOW", "5"))
+    db_pool_timeout: int = int(os.getenv("DB_POOL_TIMEOUT", "30"))
+    db_connect_timeout: int = int(os.getenv("DB_CONNECT_TIMEOUT", "5"))
 
+    # ตรวจค่าตั้งค่าหลังสร้าง Settings เพื่อพบค่าที่ผิดตั้งแต่เริ่มแอป
     def __post_init__(self):
-        if self.log_level not in {&quot;DEBUG&quot;, &quot;INFO&quot;, &quot;WARNING&quot;, &quot;ERROR&quot;, &quot;CRITICAL&quot;}:
-            raise ValueError(&quot;Invalid LOG_LEVEL&quot;)
+        if self.log_level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+            raise ValueError("Invalid LOG_LEVEL")
         if self.db_pool_size &lt; 1 or self.db_max_overflow &lt; 0:
-            raise ValueError(&quot;Invalid database pool size&quot;)
+            raise ValueError("Invalid database pool size")
         if self.db_pool_timeout &lt; 1 or self.db_connect_timeout &lt; 1:
-            raise ValueError(&quot;Database timeouts must be positive&quot;)
+            raise ValueError("Database timeouts must be positive")
 
 settings = Settings()
-</code></pre></details></article><article class="file-lesson"><h3><code>app/database.py</code></h3><p>ไฟล์นี้จัดการทางเข้าสู่ฐานข้อมูลให้ทุก feature ใช้ร่วมกัน: <code>engine</code> ดูแล connection pool ส่วน <code>Session</code> ใช้ทำงานกับข้อมูลและ transaction</p><ul><li><code>create_engine</code> สร้าง engine; <code>pool_size</code> คือจำนวน connection ปกติ และ <code>max_overflow</code> คือจำนวนเพิ่มเติมเมื่อมีงานพร้อมกัน ตัวเลขคูณตามจำนวน process</li><li><code>pool_pre_ping</code> ตรวจ connection ก่อนยืมจาก pool และ <code>pool_timeout</code> จำกัดเวลารอ connection ว่าง ส่วน <code>connect_timeout</code> จำกัดเวลาสร้าง connection PostgreSQL ใหม่</li><li><code>SessionLocal</code> เป็นโรงงานสร้าง session; <code>Depends(get_db)</code> ใน router ยืม session สำหรับ request แล้ว <code>with</code> ปิด session เมื่อเสร็จ หากเกิดข้อผิดพลาด <code>rollback()</code> ยกเลิก transaction ที่ยังไม่ commit</li><li><code>Base</code> เป็นฐานร่วมของ ORM models เพื่อให้ SQLAlchemy รวบรวมโครงสร้างตาราง การเรียก <code>commit()</code> ยังเป็นหน้าที่ของ operation ที่ต้องการบันทึกข้อมูล</li></ul><p><strong>จุดสังเกต:</strong> การปิด session โดยทั่วไปคืน connection ให้ pool เพื่อใช้ซ้ำ ไม่จำเป็นต้องปิดการเชื่อมต่อทางเครือข่ายทุกครั้ง</p><details class="file"><summary>เพิ่ม <code>app/database.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/database.py">import logging
+</code></pre></details></article><article class="file-lesson"><h3><code>app/database.py</code></h3><p>ไฟล์นี้จัดการทางเข้าสู่ฐานข้อมูลให้ทุก feature ใช้ร่วมกัน: <code>engine</code> ดูแล connection pool ส่วน <code>Session</code> ใช้ทำงานกับข้อมูลและ transaction</p><ul><li><code>create_engine</code> สร้าง engine; <code>pool_size</code> คือจำนวน connection ปกติ และ <code>max_overflow</code> คือจำนวนเพิ่มเติมเมื่อมีงานพร้อมกัน ตัวเลขคูณตามจำนวน process</li><li><code>pool_pre_ping</code> ตรวจ connection ก่อนยืมจาก pool และ <code>pool_timeout</code> จำกัดเวลารอ connection ว่าง ส่วน <code>connect_timeout</code> จำกัดเวลาสร้าง connection PostgreSQL ใหม่</li><li><code>SessionLocal</code> เป็นโรงงานสร้าง session; <code>Depends(get_db)</code> ใน router ยืม session สำหรับ request แล้ว <code>with</code> ปิด session เมื่อเสร็จ หากเกิดข้อผิดพลาด <code>rollback()</code> ยกเลิก transaction ที่ยังไม่ commit</li><li><code>Base</code> เป็นฐานร่วมของ ORM models เพื่อให้ SQLAlchemy รวบรวมโครงสร้างตาราง การเรียก <code>commit()</code> ยังเป็นหน้าที่ของ operation ที่ต้องการบันทึกข้อมูล</li></ul><p><strong>จุดสังเกต:</strong> การปิด session โดยทั่วไปคืน connection ให้ pool เพื่อใช้ซ้ำ ไม่จำเป็นต้องปิดการเชื่อมต่อทางเครือข่ายทุกครั้ง</p><details class="file"><summary>เพิ่ม <code>app/database.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/database.py"># สร้างและเขียน application log
+import logging
+# ระบุชนิดข้อมูลของ generator และ async iterator
 from collections.abc import Generator
 
+# สร้าง engine และนิพจน์สำหรับทำงานกับฐานข้อมูล
 from sqlalchemy import create_engine
+# จัดการข้อผิดพลาดจากการทำงานกับฐานข้อมูล
 from sqlalchemy.exc import SQLAlchemyError
+# กำหนด model และจัดการ session ของฐานข้อมูล
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+# ใช้ค่าตั้งค่ากลางของแอป
 from app.config.settings import settings
 
 logger = logging.getLogger(__name__)
-connect_args = {&quot;connect_timeout&quot;: settings.db_connect_timeout} if settings.database_url.startswith(&quot;postgresql&quot;) else {}
+connect_args = {"connect_timeout": settings.db_connect_timeout} if settings.database_url.startswith("postgresql") else {}
 engine = create_engine(
     settings.database_url,
     pool_pre_ping=True,
@@ -62,74 +73,95 @@ SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 class Base(DeclarativeBase):
     pass
 
+# ให้ session แก่ request และ rollback หรือปิด session เมื่อจบ
 def get_db() -&gt; Generator[Session, None, None]:
     with SessionLocal() as session:
         try:
             yield session
         except SQLAlchemyError:
             session.rollback()
-            logger.warning(&quot;Database session rolled back after a database error&quot;)
+            logger.warning("Database session rolled back after a database error")
             raise
         except Exception:
             session.rollback()
             raise
-</code></pre></details></article><article class="file-lesson"><h3><code>app/main.py</code></h3><p>ไฟล์นี้ประกอบแอปสำหรับบทปัจจุบัน: lifespan ตรวจฐานข้อมูลตอนเริ่มและ dispose pool ตอนปิด ส่วน <code>/health</code> ใช้ตรวจ HTTP; เมื่อมี feature เพิ่มจะ import model และลงทะเบียน router ที่ต้องใช้เท่านั้น เปิดกล่องแล้วคัดลอกทั้งไฟล์ไปยัง path เดิม โดยหยุด server ก่อนแทนที่</p><details class="file"><summary>เพิ่ม <code>app/main.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/main.py">from contextlib import asynccontextmanager
+</code></pre></details></article><article class="file-lesson"><h3><code>app/main.py</code></h3><p>ไฟล์นี้ประกอบแอปสำหรับบทปัจจุบัน: lifespan ตรวจฐานข้อมูลตอนเริ่มและ dispose pool ตอนปิด ส่วน <code>/health</code> ใช้ตรวจ HTTP; เมื่อมี feature เพิ่มจะ import model และลงทะเบียน router ที่ต้องใช้เท่านั้น เปิดกล่องแล้วคัดลอกทั้งไฟล์ไปยัง path เดิม โดยหยุด server ก่อนแทนที่</p><details class="file"><summary>เพิ่ม <code>app/main.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/main.py"># จัดการขั้นตอนเริ่มและหยุดแอปผ่าน lifespan
+from contextlib import asynccontextmanager
+# สร้าง API, route, dependency และ HTTP response
 from fastapi import FastAPI
+# สร้าง engine และนิพจน์สำหรับทำงานกับฐานข้อมูล
 from sqlalchemy import text
+# ใช้ engine, session หรือ Base ที่จัดการฐานข้อมูลร่วมกัน
 from app.database import engine
 
 @asynccontextmanager
+# เตรียมฐานข้อมูลก่อนรับ request และคืนทรัพยากรเมื่อแอปหยุด
 async def lifespan(app: FastAPI):
     try:
         with engine.connect() as connection:
-            connection.execute(text(&quot;SELECT 1&quot;))
+            connection.execute(text("SELECT 1"))
         yield
     finally:
         engine.dispose()
 
-app = FastAPI(title=&quot;Product Training API&quot;, lifespan=lifespan)
+app = FastAPI(title="Product Training API", lifespan=lifespan)
 
-@app.get(&quot;/health&quot;)
+@app.get("/health")
+# ตอบสถานะว่าแอปสามารถรับ HTTP request ได้
 def health():
-    return {&quot;status&quot;: &quot;ok&quot;}
-</code></pre></details></article><h3>ทดลอง Config และ connection</h3><p>หยุด API ด้วย Ctrl+C ก่อนแก้ไฟล์หรือเปลี่ยนบท แล้วรันคำสั่งนี้ใน PowerShell ที่เปิดอยู่ใน <code>fastapi/</code>:</p><pre><code>.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000</code></pre><p>เปิด PowerShell อีกหน้าต่างใน <code>fastapi/</code> สำหรับคำสั่งทดสอบ ไม่ต้อง activate virtual environment; เอกสาร API อยู่ที่ <code>http://127.0.0.1:8000/docs</code></p><pre><code>curl.exe -i http://127.0.0.1:8000/health</code></pre><p>คาดว่าได้ <code>200 OK</code> และ <code>{"status":"ok"}</code> ตอน startup โปรแกรมรัน <code>SELECT 1</code> แล้ว หากฐานข้อมูลเชื่อมต่อไม่ได้ API จะไม่เริ่ม ให้ตรวจ Docker และ DATABASE_URL ก่อนดำเนินบทถัดไป</p><aside class="practice"><h3>โจทย์ฝึก</h3><p>ลองตั้ง DATABASE_URL ให้พอร์ตผิด สังเกต startup ล้มเหลว แล้วแก้กลับและรันใหม่</p></aside></section><section id="auth"><h2>3. Auth</h2><p>เพิ่ม model, schema, service และ router ของ Auth แล้วแทนที่ main เพื่อลงทะเบียน feature ใหม่</p><article class="file-lesson"><h3><code>app/auth/models.py</code></h3><p>Model นี้บอก SQLAlchemy ว่าข้อมูลผู้ใช้เก็บในตาราง <code>users</code> และแต่ละ attribute ตรงกับคอลัมน์ใดในฐานข้อมูล</p><ul><li><code>Mapped[int]</code> และ <code>mapped_column(primary_key=True)</code> กำหนด ID เป็น primary key ส่วน <code>username</code> มีความยาวไม่เกิน 50 ตัวอักษรและต้องไม่ซ้ำ</li><li><code>index=True</code> สร้าง index ช่วยค้นหาผู้ใช้จากชื่อเมื่อเข้าสู่ระบบ; <code>password_hash</code> เก็บผล hash ไม่ใช่รหัสผ่านที่ผู้ใช้ส่งมา</li><li>Model แทนข้อมูลในฐานข้อมูล ส่วน schema ในบท Auth กำหนดข้อมูลที่รับและส่งผ่าน API จึงมีหน้าที่ต่างกัน</li></ul><details class="file"><summary>เพิ่ม <code>app/auth/models.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/auth/models.py">from sqlalchemy import String
+    return {"status": "ok"}
+</code></pre></details></article><h3>ทดลอง Config และ connection</h3><p>หยุด API ด้วย Ctrl+C ก่อนแก้ไฟล์หรือเปลี่ยนบท แล้วรันคำสั่งนี้ใน PowerShell ที่เปิดอยู่ใน <code>fastapi/</code>:</p><pre><code>.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000</code></pre><p>เปิด PowerShell อีกหน้าต่างใน <code>fastapi/</code> สำหรับคำสั่งทดสอบ ไม่ต้อง activate virtual environment; เอกสาร API อยู่ที่ <code>http://127.0.0.1:8000/docs</code></p><pre><code>curl.exe -i http://127.0.0.1:8000/health</code></pre><p>คาดว่าได้ <code>200 OK</code> และ <code>{"status":"ok"}</code> ตอน startup โปรแกรมรัน <code>SELECT 1</code> แล้ว หากฐานข้อมูลเชื่อมต่อไม่ได้ API จะไม่เริ่ม ให้ตรวจ Docker และ DATABASE_URL ก่อนดำเนินบทถัดไป</p><aside class="practice"><h3>โจทย์ฝึก</h3><p>ลองตั้ง DATABASE_URL ให้พอร์ตผิด สังเกต startup ล้มเหลว แล้วแก้กลับและรันใหม่</p></aside></section><section id="auth"><h2>3. Auth</h2><p>เพิ่ม model, schema, service และ router ของ Auth แล้วแทนที่ main เพื่อลงทะเบียน feature ใหม่</p><article class="file-lesson"><h3><code>app/auth/models.py</code></h3><p>Model นี้บอก SQLAlchemy ว่าข้อมูลผู้ใช้เก็บในตาราง <code>users</code> และแต่ละ attribute ตรงกับคอลัมน์ใดในฐานข้อมูล</p><ul><li><code>Mapped[int]</code> และ <code>mapped_column(primary_key=True)</code> กำหนด ID เป็น primary key ส่วน <code>username</code> มีความยาวไม่เกิน 50 ตัวอักษรและต้องไม่ซ้ำ</li><li><code>index=True</code> สร้าง index ช่วยค้นหาผู้ใช้จากชื่อเมื่อเข้าสู่ระบบ; <code>password_hash</code> เก็บผล hash ไม่ใช่รหัสผ่านที่ผู้ใช้ส่งมา</li><li>Model แทนข้อมูลในฐานข้อมูล ส่วน schema ในบท Auth กำหนดข้อมูลที่รับและส่งผ่าน API จึงมีหน้าที่ต่างกัน</li></ul><details class="file"><summary>เพิ่ม <code>app/auth/models.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/auth/models.py"># สร้าง engine และนิพจน์สำหรับทำงานกับฐานข้อมูล
+from sqlalchemy import String
+# กำหนด model และจัดการ session ของฐานข้อมูล
 from sqlalchemy.orm import Mapped, mapped_column
+# ใช้ engine, session หรือ Base ที่จัดการฐานข้อมูลร่วมกัน
 from app.database import Base
 
 class User(Base):
-    __tablename__ = &quot;users&quot;
+    __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(50), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-</code></pre></details></article><article class="file-lesson"><h3><code>app/auth/schemas.py</code></h3><p>ไฟล์นี้กำหนดรูปแบบ JSON ที่ Auth รับและส่ง ไม่ได้สร้างตารางฐานข้อมูล</p><ul><li><code>Credentials</code> รับ username ยาว 3–50 ตัว ใช้ได้เฉพาะตัวอักษรอังกฤษ ตัวเลข และขีดล่าง พร้อม password ความยาว 8–128 ตัว หากไม่ผ่าน FastAPI ตอบ 422</li><li><code>UserOut</code> ส่งกลับเฉพาะ ID และ username หลังสมัคร จึงไม่ส่ง password hash ออกไป; <code>from_attributes</code> ใช้อ่านข้อมูลจาก ORM model</li><li><code>Token</code> กำหนด response เมื่อ login สำเร็จ ให้ client นำ <code>access_token</code> ไปส่งเป็น Bearer token ในคำขอถัดไป</li></ul><details class="file"><summary>เพิ่ม <code>app/auth/schemas.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/auth/schemas.py">from pydantic import BaseModel, Field
+</code></pre></details></article><article class="file-lesson"><h3><code>app/auth/schemas.py</code></h3><p>ไฟล์นี้กำหนดรูปแบบ JSON ที่ Auth รับและส่ง ไม่ได้สร้างตารางฐานข้อมูล</p><ul><li><code>Credentials</code> รับ username ยาว 3–50 ตัว ใช้ได้เฉพาะตัวอักษรอังกฤษ ตัวเลข และขีดล่าง พร้อม password ความยาว 8–128 ตัว หากไม่ผ่าน FastAPI ตอบ 422</li><li><code>UserOut</code> ส่งกลับเฉพาะ ID และ username หลังสมัคร จึงไม่ส่ง password hash ออกไป; <code>from_attributes</code> ใช้อ่านข้อมูลจาก ORM model</li><li><code>Token</code> กำหนด response เมื่อ login สำเร็จ ให้ client นำ <code>access_token</code> ไปส่งเป็น Bearer token ในคำขอถัดไป</li></ul><details class="file"><summary>เพิ่ม <code>app/auth/schemas.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/auth/schemas.py"># กำหนดและตรวจรูปแบบข้อมูลที่ API รับและส่ง
+from pydantic import BaseModel, Field
 
 class Credentials(BaseModel):
-    username: str = Field(min_length=3, max_length=50, pattern=r&quot;^[a-zA-Z0-9_]+$&quot;)
+    username: str = Field(min_length=3, max_length=50, pattern=r"^[a-zA-Z0-9_]+$")
     password: str = Field(min_length=8, max_length=128)
 
 class UserOut(BaseModel):
     id: int
     username: str
-    model_config = {&quot;from_attributes&quot;: True}
+    model_config = {"from_attributes": True}
 
 class Token(BaseModel):
     access_token: str
-    token_type: str = &quot;bearer&quot;
-</code></pre></details></article><article class="file-lesson"><h3><code>app/auth/service.py</code></h3><p>Service รวมการทำงานของ Auth ที่ไม่ต้องรู้จัก HTTP: สมัครสมาชิก ตรวจรหัสผ่าน สร้าง token และตรวจ token โดยรับ session และข้อมูลที่ต้องใช้จากผู้เรียก</p><ul><li><code>register_user</code> hash รหัสผ่าน บันทึก User และแปลงข้อผิดพลาดจาก unique constraint เป็น <code>UsernameTaken</code>; rollback ก่อนส่งข้อผิดพลาดกลับ</li><li><code>login_user</code> ค้นผู้ใช้และตรวจ password แล้วลงนาม JWT ที่มี user ID ใน <code>sub</code> และอายุ 60 นาที; payload ของ JWT อ่านได้จึงไม่ควรใส่ข้อมูลลับ</li><li><code>user_from_token</code> ตรวจลายเซ็นและวันหมดอายุ แล้วค้นบัญชี; เมื่อไม่ผ่านส่ง <code>AuthenticationFailed</code> ให้ router เลือก HTTP status</li></ul><details class="file"><summary>เพิ่ม <code>app/auth/service.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/auth/service.py">from datetime import datetime, timedelta, timezone
+    token_type: str = "bearer"
+</code></pre></details></article><article class="file-lesson"><h3><code>app/auth/service.py</code></h3><p>Service รวมการทำงานของ Auth ที่ไม่ต้องรู้จัก HTTP: สมัครสมาชิก ตรวจรหัสผ่าน สร้าง token และตรวจ token โดยรับ session และข้อมูลที่ต้องใช้จากผู้เรียก</p><ul><li><code>register_user</code> hash รหัสผ่าน บันทึก User และแปลงข้อผิดพลาดจาก unique constraint เป็น <code>UsernameTaken</code>; rollback ก่อนส่งข้อผิดพลาดกลับ</li><li><code>login_user</code> ค้นผู้ใช้และตรวจ password แล้วลงนาม JWT ที่มี user ID ใน <code>sub</code> และอายุ 60 นาที; payload ของ JWT อ่านได้จึงไม่ควรใส่ข้อมูลลับ</li><li><code>user_from_token</code> ตรวจลายเซ็นและวันหมดอายุ แล้วค้นบัญชี; เมื่อไม่ผ่านส่ง <code>AuthenticationFailed</code> ให้ router เลือก HTTP status</li></ul><details class="file"><summary>เพิ่ม <code>app/auth/service.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/auth/service.py"># กำหนดเวลาหมดอายุของ token ตามเวลา UTC
+from datetime import datetime, timedelta, timezone
 
+# สร้างและตรวจลายเซ็น JWT
 import jwt
+# จับ token ที่หมดอายุหรือไม่ผ่านการตรวจสอบ
 from jwt import InvalidTokenError
+# hash และตรวจรหัสผ่านโดยไม่เก็บรหัสผ่านจริง
 from pwdlib import PasswordHash
+# สร้าง engine และนิพจน์สำหรับทำงานกับฐานข้อมูล
 from sqlalchemy import select
+# จัดการข้อผิดพลาดจากการทำงานกับฐานข้อมูล
 from sqlalchemy.exc import IntegrityError
+# กำหนด model และจัดการ session ของฐานข้อมูล
 from sqlalchemy.orm import Session
 
+# ใช้ model ผู้ใช้ที่เชื่อมกับตาราง users
 from app.auth.models import User
+# ใช้รูปแบบข้อมูลรับเข้าและส่งกลับของ Auth
 from app.auth.schemas import Credentials
+# ใช้ค่าตั้งค่ากลางของแอป
 from app.config.settings import settings
 
 passwords = PasswordHash.recommended()
-ALGORITHM = &quot;HS256&quot;
+ALGORITHM = "HS256"
 
 class UsernameTaken(Exception):
     pass
@@ -137,6 +169,7 @@ class UsernameTaken(Exception):
 class AuthenticationFailed(Exception):
     pass
 
+# สร้างบัญชีผู้ใช้โดย hash รหัสผ่านก่อนบันทึก
 def register_user(db: Session, data: Credentials) -&gt; User:
     user = User(username=data.username, password_hash=passwords.hash(data.password))
     db.add(user)
@@ -148,67 +181,85 @@ def register_user(db: Session, data: Credentials) -&gt; User:
     db.refresh(user)
     return user
 
+# ตรวจชื่อผู้ใช้และรหัสผ่าน แล้วสร้าง access token
 def login_user(db: Session, data: Credentials) -&gt; str:
     user = db.scalar(select(User).where(User.username == data.username))
     if user is None or not passwords.verify(data.password, user.password_hash):
         raise AuthenticationFailed()
     return jwt.encode(
-        {&quot;sub&quot;: str(user.id), &quot;exp&quot;: datetime.now(timezone.utc) + timedelta(minutes=60)},
+        {"sub": str(user.id), "exp": datetime.now(timezone.utc) + timedelta(minutes=60)},
         settings.jwt_secret,
         algorithm=ALGORITHM,
     )
 
+# ตรวจ token และค้นหาผู้ใช้ที่ token อ้างถึง
 def user_from_token(db: Session, token: str) -&gt; User:
     try:
-        payload = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM], options={&quot;require&quot;: [&quot;sub&quot;, &quot;exp&quot;]})
-        user_id = int(payload[&quot;sub&quot;])
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM], options={"require": ["sub", "exp"]})
+        user_id = int(payload["sub"])
     except (InvalidTokenError, ValueError, TypeError):
         raise AuthenticationFailed() from None
     user = db.get(User, user_id)
     if user is None:
         raise AuthenticationFailed()
     return user
-</code></pre></details></article><article class="file-lesson"><h3><code>app/auth/router.py</code></h3><p>Router ดูแล HTTP: กำหนด URL รับและตรวจ request ผ่าน schema ขอ database session ด้วย <code>Depends</code> และเรียก service ทำงาน</p><ul><li><code>POST /auth/register</code> เรียก <code>register_user</code> และแปลง <code>UsernameTaken</code> เป็น 409</li><li><code>POST /auth/login</code> เรียก <code>login_user</code> และแปลง <code>AuthenticationFailed</code> เป็น 401; ผลสำเร็จส่ง <code>Token</code> กลับ</li><li><code>current_user</code> อ่าน Bearer header แล้วเรียก <code>user_from_token</code>; Product router ใช้ dependency นี้ป้องกัน endpoint</li></ul><p>เส้นทาง: JSON → schema → router → service → database → router ตอบ HTTP</p><details class="file"><summary>เพิ่ม <code>app/auth/router.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/auth/router.py">from fastapi import APIRouter, Depends, HTTPException, status
+</code></pre></details></article><article class="file-lesson"><h3><code>app/auth/router.py</code></h3><p>Router ดูแล HTTP: กำหนด URL รับและตรวจ request ผ่าน schema ขอ database session ด้วย <code>Depends</code> และเรียก service ทำงาน</p><ul><li><code>POST /auth/register</code> เรียก <code>register_user</code> และแปลง <code>UsernameTaken</code> เป็น 409</li><li><code>POST /auth/login</code> เรียก <code>login_user</code> และแปลง <code>AuthenticationFailed</code> เป็น 401; ผลสำเร็จส่ง <code>Token</code> กลับ</li><li><code>current_user</code> อ่าน Bearer header แล้วเรียก <code>user_from_token</code>; Product router ใช้ dependency นี้ป้องกัน endpoint</li></ul><p>เส้นทาง: JSON → schema → router → service → database → router ตอบ HTTP</p><details class="file"><summary>เพิ่ม <code>app/auth/router.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/auth/router.py"># สร้าง API, route, dependency และ HTTP response
+from fastapi import APIRouter, Depends, HTTPException, status
+# อ่านและตรวจรูปแบบ Bearer authorization header
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+# กำหนด model และจัดการ session ของฐานข้อมูล
 from sqlalchemy.orm import Session
 
+# เรียก business logic ของ Auth จาก router
 from app.auth import service
+# ใช้ model ผู้ใช้ที่เชื่อมกับตาราง users
 from app.auth.models import User
+# ใช้รูปแบบข้อมูลรับเข้าและส่งกลับของ Auth
 from app.auth.schemas import Credentials, Token, UserOut
+# ใช้ engine, session หรือ Base ที่จัดการฐานข้อมูลร่วมกัน
 from app.database import get_db
 
-router = APIRouter(prefix=&quot;/auth&quot;, tags=[&quot;auth&quot;])
+router = APIRouter(prefix="/auth", tags=["auth"])
 bearer = HTTPBearer(auto_error=False)
 
-@router.post(&quot;/register&quot;, response_model=UserOut, status_code=201)
+@router.post("/register", response_model=UserOut, status_code=201)
+# รับคำขอสมัครสมาชิกและแปลงผลจาก service เป็น HTTP response
 def register(data: Credentials, db: Session = Depends(get_db)):
     try:
         return service.register_user(db, data)
     except service.UsernameTaken:
-        raise HTTPException(409, &quot;Username already exists&quot;) from None
+        raise HTTPException(409, "Username already exists") from None
 
-@router.post(&quot;/login&quot;, response_model=Token)
+@router.post("/login", response_model=Token)
+# รับคำขอเข้าสู่ระบบและส่ง access token กลับ
 def login(data: Credentials, db: Session = Depends(get_db)):
     try:
         return Token(access_token=service.login_user(db, data))
     except service.AuthenticationFailed:
-        raise HTTPException(401, &quot;Invalid username or password&quot;) from None
+        raise HTTPException(401, "Invalid username or password") from None
 
+# อ่าน Bearer token และตรวจผู้ใช้ก่อนอนุญาตให้เข้าถึง API
 def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(get_db)) -&gt; User:
-    error = HTTPException(status.HTTP_401_UNAUTHORIZED, &quot;Invalid or missing token&quot;, headers={&quot;WWW-Authenticate&quot;: &quot;Bearer&quot;})
+    error = HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or missing token", headers={"WWW-Authenticate": "Bearer"})
     if credentials is None:
         raise error
     try:
         return service.user_from_token(db, credentials.credentials)
     except service.AuthenticationFailed:
         raise error from None
-</code></pre></details></article><article class="file-lesson"><h3><code>app/main.py</code></h3><p>ไฟล์นี้ประกอบแอปสำหรับบทปัจจุบัน: lifespan ตรวจฐานข้อมูลตอนเริ่มและ dispose pool ตอนปิด ส่วน <code>/health</code> ใช้ตรวจ HTTP; เมื่อมี feature เพิ่มจะ import model และลงทะเบียน router ที่ต้องใช้เท่านั้น เปิดกล่องแล้วคัดลอกทั้งไฟล์ไปยัง path เดิม โดยหยุด server ก่อนแทนที่</p><details class="file"><summary>แทนที่ <code>app/main.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/main.py">from contextlib import asynccontextmanager
+</code></pre></details></article><article class="file-lesson"><h3><code>app/main.py</code></h3><p>ไฟล์นี้ประกอบแอปสำหรับบทปัจจุบัน: lifespan ตรวจฐานข้อมูลตอนเริ่มและ dispose pool ตอนปิด ส่วน <code>/health</code> ใช้ตรวจ HTTP; เมื่อมี feature เพิ่มจะ import model และลงทะเบียน router ที่ต้องใช้เท่านั้น เปิดกล่องแล้วคัดลอกทั้งไฟล์ไปยัง path เดิม โดยหยุด server ก่อนแทนที่</p><details class="file"><summary>แทนที่ <code>app/main.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/main.py"># จัดการขั้นตอนเริ่มและหยุดแอปผ่าน lifespan
+from contextlib import asynccontextmanager
+# สร้าง API, route, dependency และ HTTP response
 from fastapi import FastAPI
+# ใช้ engine, session หรือ Base ที่จัดการฐานข้อมูลร่วมกัน
 from app.database import Base, engine
+# ลงทะเบียน model ผู้ใช้กับ metadata ก่อนสร้างตาราง
 from app.auth import models as auth_models
+# ใช้ router หรือ dependency ตรวจผู้ใช้ของ Auth
 from app.auth.router import router as auth_router
 
 @asynccontextmanager
+# เตรียมฐานข้อมูลก่อนรับ request และคืนทรัพยากรเมื่อแอปหยุด
 async def lifespan(app: FastAPI):
     try:
         Base.metadata.create_all(engine)
@@ -216,29 +267,36 @@ async def lifespan(app: FastAPI):
     finally:
         engine.dispose()
 
-app = FastAPI(title=&quot;Product Training API&quot;, lifespan=lifespan)
+app = FastAPI(title="Product Training API", lifespan=lifespan)
 app.include_router(auth_router)
 
-@app.get(&quot;/health&quot;)
+@app.get("/health")
+# ตอบสถานะว่าแอปสามารถรับ HTTP request ได้
 def health():
-    return {&quot;status&quot;: &quot;ok&quot;}
+    return {"status": "ok"}
 </code></pre></details></article><h3>ทดลองสมัครและเข้าสู่ระบบ</h3><p>หยุด API ด้วย Ctrl+C ก่อนแก้ไฟล์หรือเปลี่ยนบท แล้วรันคำสั่งนี้ใน PowerShell ที่เปิดอยู่ใน <code>fastapi/</code>:</p><pre><code>.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000</code></pre><p>เปิด PowerShell อีกหน้าต่างใน <code>fastapi/</code> สำหรับคำสั่งทดสอบ ไม่ต้อง activate virtual environment; เอกสาร API อยู่ที่ <code>http://127.0.0.1:8000/docs</code></p><pre><code>$base = 'http://127.0.0.1:8000'
 $credentials = @{username='student1'; password='password123'} | ConvertTo-Json
 Invoke-RestMethod -Method Post -Uri "$base/auth/register" -ContentType 'application/json' -Body $credentials
 $login = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType 'application/json' -Body $credentials
-$login</code></pre><p>ครั้งแรก register ได้ 201 พร้อม ID และ username; login ได้ <code>access_token</code> และ <code>token_type: bearer</code> สมัครชื่อเดิมอีกได้ 409 หากเคยสมัครไว้แล้วให้ข้าม register หรือเปลี่ยนชื่อผู้ใช้ในคำสั่ง</p><aside class="practice"><h3>โจทย์ฝึก</h3><p>ลองใส่รหัสผ่านผิดแล้วสังเกต 401 และลอง username สั้นเกินไปเพื่อดู 422</p></aside></section><section id="products"><h2>4. Product CRUD</h2><p>เพิ่ม model, schema, service และ router ของสินค้า โดยต้องผ่าน Auth ก่อน บทนี้ยังไม่พึ่ง SSE</p><article class="file-lesson"><h3><code>app/products/models.py</code></h3><p>Model นี้กำหนดตาราง <code>products</code> ซึ่งผู้ใช้ที่เข้าสู่ระบบทุกคนใช้ร่วมกัน มีชื่อ ราคา และจำนวนสต็อก</p><ul><li><code>Numeric(10, 2)</code> เก็บราคาแบบทศนิยมได้สูงสุด 10 หลัก รวมทศนิยม 2 หลัก และใช้ <code>Decimal</code> ใน Python เพื่อหลีกเลี่ยงปัญหาความแม่นยำของเลขทศนิยมแบบ float</li><li><code>CheckConstraint</code> ห้ามราคาและ stock ติดลบที่ระดับฐานข้อมูลด้วย แม้ข้อมูลจะไม่ได้มาจาก API นี้</li><li><code>id</code> เป็น primary key ที่ใช้ระบุรายการใน URL และในเหตุการณ์ SSE</li></ul><details class="file"><summary>เพิ่ม <code>app/products/models.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/products/models.py">from decimal import Decimal
+$login</code></pre><p>ครั้งแรก register ได้ 201 พร้อม ID และ username; login ได้ <code>access_token</code> และ <code>token_type: bearer</code> สมัครชื่อเดิมอีกได้ 409 หากเคยสมัครไว้แล้วให้ข้าม register หรือเปลี่ยนชื่อผู้ใช้ในคำสั่ง</p><aside class="practice"><h3>โจทย์ฝึก</h3><p>ลองใส่รหัสผ่านผิดแล้วสังเกต 401 และลอง username สั้นเกินไปเพื่อดู 422</p></aside></section><section id="products"><h2>4. Product CRUD</h2><p>เพิ่ม model, schema, service และ router ของสินค้า โดยต้องผ่าน Auth ก่อน บทนี้ยังไม่พึ่ง SSE</p><article class="file-lesson"><h3><code>app/products/models.py</code></h3><p>Model นี้กำหนดตาราง <code>products</code> ซึ่งผู้ใช้ที่เข้าสู่ระบบทุกคนใช้ร่วมกัน มีชื่อ ราคา และจำนวนสต็อก</p><ul><li><code>Numeric(10, 2)</code> เก็บราคาแบบทศนิยมได้สูงสุด 10 หลัก รวมทศนิยม 2 หลัก และใช้ <code>Decimal</code> ใน Python เพื่อหลีกเลี่ยงปัญหาความแม่นยำของเลขทศนิยมแบบ float</li><li><code>CheckConstraint</code> ห้ามราคาและ stock ติดลบที่ระดับฐานข้อมูลด้วย แม้ข้อมูลจะไม่ได้มาจาก API นี้</li><li><code>id</code> เป็น primary key ที่ใช้ระบุรายการใน URL และในเหตุการณ์ SSE</li></ul><details class="file"><summary>เพิ่ม <code>app/products/models.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/products/models.py"># จัดการราคาด้วยเลขทศนิยมที่มีความแม่นยำ
+from decimal import Decimal
+# สร้าง engine และนิพจน์สำหรับทำงานกับฐานข้อมูล
 from sqlalchemy import CheckConstraint, Numeric, String
+# กำหนด model และจัดการ session ของฐานข้อมูล
 from sqlalchemy.orm import Mapped, mapped_column
+# ใช้ engine, session หรือ Base ที่จัดการฐานข้อมูลร่วมกัน
 from app.database import Base
 
 class Product(Base):
-    __tablename__ = &quot;products&quot;
-    __table_args__ = (CheckConstraint(&quot;price &gt;= 0&quot;), CheckConstraint(&quot;stock &gt;= 0&quot;))
+    __tablename__ = "products"
+    __table_args__ = (CheckConstraint("price &gt;= 0"), CheckConstraint("stock &gt;= 0"))
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     stock: Mapped[int]
-</code></pre></details></article><article class="file-lesson"><h3><code>app/products/schemas.py</code></h3><p>Schema คือข้อตกลงของข้อมูล API: <code>ProductIn</code> ตรวจ JSON ขาเข้า ส่วน <code>ProductOut</code> เพิ่ม <code>id</code> สำหรับ response</p><ul><li><code>Field</code> ตรวจชื่อ ความแม่นยำและค่าต่ำสุดของราคา รวมถึงบังคับให้ stock เป็นจำนวนเต็มไม่ติดลบ; ข้อมูลไม่ผ่านจะได้ HTTP 422 ก่อนเข้า router</li><li><code>clean_name</code> ตัดช่องว่างหัวท้าย แล้วปฏิเสธชื่อที่เหลือเพียงช่องว่าง เช่น <code>"   "</code></li><li><code>from_attributes</code> ให้ Pydantic อ่านค่าจาก ORM object เพื่อสร้าง response ได้ ฟิลด์ <code>Decimal</code> ใน JSON response อาจแสดงเป็นข้อความ เช่น <code>"49.50"</code></li></ul><details class="file"><summary>เพิ่ม <code>app/products/schemas.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/products/schemas.py">from decimal import Decimal
+</code></pre></details></article><article class="file-lesson"><h3><code>app/products/schemas.py</code></h3><p>Schema คือข้อตกลงของข้อมูล API: <code>ProductIn</code> ตรวจ JSON ขาเข้า ส่วน <code>ProductOut</code> เพิ่ม <code>id</code> สำหรับ response</p><ul><li><code>Field</code> ตรวจชื่อ ความแม่นยำและค่าต่ำสุดของราคา รวมถึงบังคับให้ stock เป็นจำนวนเต็มไม่ติดลบ; ข้อมูลไม่ผ่านจะได้ HTTP 422 ก่อนเข้า router</li><li><code>clean_name</code> ตัดช่องว่างหัวท้าย แล้วปฏิเสธชื่อที่เหลือเพียงช่องว่าง เช่น <code>"   "</code></li><li><code>from_attributes</code> ให้ Pydantic อ่านค่าจาก ORM object เพื่อสร้าง response ได้ ฟิลด์ <code>Decimal</code> ใน JSON response อาจแสดงเป็นข้อความ เช่น <code>"49.50"</code></li></ul><details class="file"><summary>เพิ่ม <code>app/products/schemas.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/products/schemas.py"># จัดการราคาด้วยเลขทศนิยมที่มีความแม่นยำ
+from decimal import Decimal
+# กำหนดและตรวจรูปแบบข้อมูลที่ API รับและส่ง
 from pydantic import BaseModel, Field, field_validator
 
 class ProductIn(BaseModel):
@@ -246,35 +304,43 @@ class ProductIn(BaseModel):
     price: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
     stock: int = Field(ge=0, strict=True)
 
-    @field_validator(&quot;name&quot;)
+    @field_validator("name")
     @classmethod
+    # ตัดช่องว่างและปฏิเสธชื่อสินค้าที่ว่างหลังตัดช่องว่าง
     def clean_name(cls, value: str) -&gt; str:
         value = value.strip()
         if not value:
-            raise ValueError(&quot;name must not be blank&quot;)
+            raise ValueError("name must not be blank")
         return value
 
 class ProductOut(ProductIn):
     id: int
-    model_config = {&quot;from_attributes&quot;: True}
-</code></pre></details></article><article class="file-lesson"><h3><code>app/products/service.py</code></h3><p>Service รวมการอ่านและเปลี่ยนสินค้า รับ SQLAlchemy session จากผู้เรียก และไม่ต้องทราบ URL หรือ HTTP status</p><ul><li><code>list_products</code> และ <code>get_product</code> อ่านข้อมูล; ถ้าไม่พบ ID จะส่ง <code>ProductNotFound</code></li><li><code>create_product</code>, <code>update_product</code> และ <code>delete_product</code> ใช้ model จัดการข้อมูลและ commit ใน operation นั้น โดยสร้างหรือแก้ไขแล้ว refresh เพื่ออ่านข้อมูลล่าสุด</li><li>Router จะแปลง <code>ProductNotFound</code> เป็น HTTP 404 ส่วนการตรวจ input อยู่ใน schema และการรับ–คืน session อยู่ใน <code>get_db</code></li></ul><details class="file"><summary>เพิ่ม <code>app/products/service.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/products/service.py">from sqlalchemy import select
+    model_config = {"from_attributes": True}
+</code></pre></details></article><article class="file-lesson"><h3><code>app/products/service.py</code></h3><p>Service รวมการอ่านและเปลี่ยนสินค้า รับ SQLAlchemy session จากผู้เรียก และไม่ต้องทราบ URL หรือ HTTP status</p><ul><li><code>list_products</code> และ <code>get_product</code> อ่านข้อมูล; ถ้าไม่พบ ID จะส่ง <code>ProductNotFound</code></li><li><code>create_product</code>, <code>update_product</code> และ <code>delete_product</code> ใช้ model จัดการข้อมูลและ commit ใน operation นั้น โดยสร้างหรือแก้ไขแล้ว refresh เพื่ออ่านข้อมูลล่าสุด</li><li>Router จะแปลง <code>ProductNotFound</code> เป็น HTTP 404 ส่วนการตรวจ input อยู่ใน schema และการรับ–คืน session อยู่ใน <code>get_db</code></li></ul><details class="file"><summary>เพิ่ม <code>app/products/service.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/products/service.py"># สร้าง engine และนิพจน์สำหรับทำงานกับฐานข้อมูล
+from sqlalchemy import select
+# กำหนด model และจัดการ session ของฐานข้อมูล
 from sqlalchemy.orm import Session
 
+# ใช้ model สินค้าที่เชื่อมกับตาราง products
 from app.products.models import Product
+# ใช้รูปแบบข้อมูลรับเข้าและส่งกลับของสินค้า
 from app.products.schemas import ProductIn
 
 class ProductNotFound(Exception):
     pass
 
+# อ่านรายการสินค้าทั้งหมด
 def list_products(db: Session) -&gt; list[Product]:
     return list(db.scalars(select(Product).order_by(Product.id)).all())
 
+# ค้นหาสินค้าตาม ID และจัดการกรณีไม่พบ
 def get_product(db: Session, product_id: int) -&gt; Product:
     product = db.get(Product, product_id)
     if product is None:
         raise ProductNotFound()
     return product
 
+# สร้างสินค้าใหม่จากข้อมูลที่ผ่านการตรวจสอบ
 def create_product(db: Session, data: ProductIn) -&gt; Product:
     product = Product(**data.model_dump())
     db.add(product)
@@ -282,6 +348,7 @@ def create_product(db: Session, data: ProductIn) -&gt; Product:
     db.refresh(product)
     return product
 
+# แก้ไขข้อมูลสินค้าตาม ID
 def update_product(db: Session, product_id: int, data: ProductIn) -&gt; Product:
     product = get_product(db, product_id)
     for key, value in data.model_dump().items():
@@ -290,60 +357,80 @@ def update_product(db: Session, product_id: int, data: ProductIn) -&gt; Product:
     db.refresh(product)
     return product
 
+# ลบสินค้าตาม ID
 def delete_product(db: Session, product_id: int) -&gt; None:
     product = get_product(db, product_id)
     db.delete(product)
     db.commit()
-</code></pre></details></article><article class="file-lesson"><h3><code>app/products/router.py</code></h3><p>Router กำหนด HTTP endpoints และใช้ <code>Depends(current_user)</code> ตรวจ token ก่อนเข้าถึงสินค้า จากนั้นส่งข้อมูลและ session ให้ Product service</p><ul><li><code>GET</code>, <code>POST</code>, <code>PUT</code> และ <code>DELETE</code> เรียก service ที่สอดคล้องกัน; schema ตรวจ request และกำหนด response</li><li>หาก service ส่ง <code>ProductNotFound</code> router แปลงเป็น 404; ลบสำเร็จตอบ 204 โดยไม่มี body</li><li>หลัง service commit สำเร็จ router ส่งผลลัพธ์กลับ client; บทถัดไปจะเพิ่ม SSE</li></ul><details class="file"><summary>เพิ่ม <code>app/products/router.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/products/router.py">from fastapi import APIRouter, Depends, HTTPException, Response
+</code></pre></details></article><article class="file-lesson"><h3><code>app/products/router.py</code></h3><p>Router กำหนด HTTP endpoints และใช้ <code>Depends(current_user)</code> ตรวจ token ก่อนเข้าถึงสินค้า จากนั้นส่งข้อมูลและ session ให้ Product service</p><ul><li><code>GET</code>, <code>POST</code>, <code>PUT</code> และ <code>DELETE</code> เรียก service ที่สอดคล้องกัน; schema ตรวจ request และกำหนด response</li><li>หาก service ส่ง <code>ProductNotFound</code> router แปลงเป็น 404; ลบสำเร็จตอบ 204 โดยไม่มี body</li><li>หลัง service commit สำเร็จ router ส่งผลลัพธ์กลับ client; บทถัดไปจะเพิ่ม SSE</li></ul><details class="file"><summary>เพิ่ม <code>app/products/router.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/products/router.py"># สร้าง API, route, dependency และ HTTP response
+from fastapi import APIRouter, Depends, HTTPException, Response
+# กำหนด model และจัดการ session ของฐานข้อมูล
 from sqlalchemy.orm import Session
 
+# ใช้ router หรือ dependency ตรวจผู้ใช้ของ Auth
 from app.auth.router import current_user
+# ใช้ engine, session หรือ Base ที่จัดการฐานข้อมูลร่วมกัน
 from app.database import get_db
+# เรียก business logic ของสินค้าจาก router
 from app.products import service
+# ใช้รูปแบบข้อมูลรับเข้าและส่งกลับของสินค้า
 from app.products.schemas import ProductIn, ProductOut
 
-router = APIRouter(prefix=&quot;/products&quot;, tags=[&quot;products&quot;], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/products", tags=["products"], dependencies=[Depends(current_user)])
 
-@router.get(&quot;&quot;, response_model=list[ProductOut])
+@router.get("", response_model=list[ProductOut])
+# อ่านรายการสินค้าทั้งหมด
 def list_products(db: Session = Depends(get_db)):
     return service.list_products(db)
 
-@router.get(&quot;/{product_id}&quot;, response_model=ProductOut)
+@router.get("/{product_id}", response_model=ProductOut)
+# ค้นหาสินค้าตาม ID และจัดการกรณีไม่พบ
 def get_product(product_id: int, db: Session = Depends(get_db)):
     try:
         return service.get_product(db, product_id)
     except service.ProductNotFound:
-        raise HTTPException(404, &quot;Product not found&quot;) from None
+        raise HTTPException(404, "Product not found") from None
 
-@router.post(&quot;&quot;, response_model=ProductOut, status_code=201)
+@router.post("", response_model=ProductOut, status_code=201)
+# สร้างสินค้าใหม่จากข้อมูลที่ผ่านการตรวจสอบ
 async def create_product(data: ProductIn, db: Session = Depends(get_db)):
     product = service.create_product(db, data)
     return product
 
-@router.put(&quot;/{product_id}&quot;, response_model=ProductOut)
+@router.put("/{product_id}", response_model=ProductOut)
+# แก้ไขข้อมูลสินค้าตาม ID
 async def update_product(product_id: int, data: ProductIn, db: Session = Depends(get_db)):
     try:
         product = service.update_product(db, product_id, data)
     except service.ProductNotFound:
-        raise HTTPException(404, &quot;Product not found&quot;) from None
+        raise HTTPException(404, "Product not found") from None
     return product
 
-@router.delete(&quot;/{product_id}&quot;, status_code=204)
+@router.delete("/{product_id}", status_code=204)
+# ลบสินค้าตาม ID
 async def delete_product(product_id: int, db: Session = Depends(get_db)):
     try:
         service.delete_product(db, product_id)
     except service.ProductNotFound:
-        raise HTTPException(404, &quot;Product not found&quot;) from None
+        raise HTTPException(404, "Product not found") from None
     return Response(status_code=204)
-</code></pre></details></article><article class="file-lesson"><h3><code>app/main.py</code></h3><p>ไฟล์นี้ประกอบแอปสำหรับบทปัจจุบัน: lifespan ตรวจฐานข้อมูลตอนเริ่มและ dispose pool ตอนปิด ส่วน <code>/health</code> ใช้ตรวจ HTTP; เมื่อมี feature เพิ่มจะ import model และลงทะเบียน router ที่ต้องใช้เท่านั้น เปิดกล่องแล้วคัดลอกทั้งไฟล์ไปยัง path เดิม โดยหยุด server ก่อนแทนที่</p><details class="file"><summary>แทนที่ <code>app/main.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/main.py">from contextlib import asynccontextmanager
+</code></pre></details></article><article class="file-lesson"><h3><code>app/main.py</code></h3><p>ไฟล์นี้ประกอบแอปสำหรับบทปัจจุบัน: lifespan ตรวจฐานข้อมูลตอนเริ่มและ dispose pool ตอนปิด ส่วน <code>/health</code> ใช้ตรวจ HTTP; เมื่อมี feature เพิ่มจะ import model และลงทะเบียน router ที่ต้องใช้เท่านั้น เปิดกล่องแล้วคัดลอกทั้งไฟล์ไปยัง path เดิม โดยหยุด server ก่อนแทนที่</p><details class="file"><summary>แทนที่ <code>app/main.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/main.py"># จัดการขั้นตอนเริ่มและหยุดแอปผ่าน lifespan
+from contextlib import asynccontextmanager
+# สร้าง API, route, dependency และ HTTP response
 from fastapi import FastAPI
+# ใช้ engine, session หรือ Base ที่จัดการฐานข้อมูลร่วมกัน
 from app.database import Base, engine
+# ลงทะเบียน model ผู้ใช้กับ metadata ก่อนสร้างตาราง
 from app.auth import models as auth_models
+# ใช้ router หรือ dependency ตรวจผู้ใช้ของ Auth
 from app.auth.router import router as auth_router
+# ลงทะเบียน model สินค้ากับ metadata ก่อนสร้างตาราง
 from app.products import models as product_models
+# นำ router สินค้าไปลงทะเบียนในแอป
 from app.products.router import router as product_router
 
 @asynccontextmanager
+# เตรียมฐานข้อมูลก่อนรับ request และคืนทรัพยากรเมื่อแอปหยุด
 async def lifespan(app: FastAPI):
     try:
         Base.metadata.create_all(engine)
@@ -351,13 +438,14 @@ async def lifespan(app: FastAPI):
     finally:
         engine.dispose()
 
-app = FastAPI(title=&quot;Product Training API&quot;, lifespan=lifespan)
+app = FastAPI(title="Product Training API", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(product_router)
 
-@app.get(&quot;/health&quot;)
+@app.get("/health")
+# ตอบสถานะว่าแอปสามารถรับ HTTP request ได้
 def health():
-    return {&quot;status&quot;: &quot;ok&quot;}
+    return {"status": "ok"}
 </code></pre></details></article><h3>ทดลอง Product CRUD</h3><p>หยุด API ด้วย Ctrl+C ก่อนแก้ไฟล์หรือเปลี่ยนบท แล้วรันคำสั่งนี้ใน PowerShell ที่เปิดอยู่ใน <code>fastapi/</code>:</p><pre><code>.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000</code></pre><p>เปิด PowerShell อีกหน้าต่างใน <code>fastapi/</code> สำหรับคำสั่งทดสอบ ไม่ต้อง activate virtual environment; เอกสาร API อยู่ที่ <code>http://127.0.0.1:8000/docs</code></p><p>ใช้บัญชีที่สมัครในบท Auth แล้วเข้าสู่ระบบอีกครั้งเพื่อสร้างตัวแปรในหน้าต่างทดสอบ:</p><pre><code>$base = 'http://127.0.0.1:8000'
 $credentials = @{username='student1'; password='password123'} | ConvertTo-Json
 $login = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType 'application/json' -Body $credentials
@@ -369,101 +457,135 @@ $product
 Invoke-RestMethod -Uri "$base/products/$($product.id)" -Headers $headers
 $body = @{name='Notebook'; price='49.50'; stock=8} | ConvertTo-Json
 Invoke-RestMethod -Method Put -Uri "$base/products/$($product.id)" -Headers $headers -ContentType 'application/json' -Body $body
-Invoke-WebRequest -Method Delete -Uri "$base/products/$($product.id)" -Headers $headers</code></pre><p>รายการเริ่มเป็น <code>[]</code> เมื่อฐานข้อมูลว่าง POST ได้ 201 พร้อม ID, PUT ได้ 200 และ DELETE ได้ 204 แล้วลองอ่าน ID ที่ลบเพื่อดู 404</p><aside class="practice"><h3>โจทย์ฝึก</h3><p>เรียก <code>/products</code> โดยไม่มี token (401) และลองสร้างสินค้าที่ stock ติดลบ (422)</p></aside></section><section id="events"><h2>5. SSE</h2><p>เพิ่ม stream ยอดสต็อกและเหตุการณ์สินค้า จากนั้นแทนที่ Product router ให้ประกาศเหตุการณ์หลัง commit และแทนที่ main เพื่อลงทะเบียน SSE</p><article class="file-lesson"><h3><code>app/events/router.py</code></h3><p>ไฟล์นี้ให้ client เปิด HTTP connection ค้างเพื่อรับ Server-Sent Events แทนการร้องขอรายการสินค้าใหม่เป็นระยะ</p><ul><li><code>stock_total()</code> เปิด session สั้น ๆ เพื่อรวม <code>Product.stock</code>; <code>coalesce(..., 0)</code> ทำให้ผลเป็น 0 เมื่อตารางว่าง</li><li><code>encode_event</code> สร้างข้อความตามรูปแบบ SSE: บรรทัด <code>event:</code>, บรรทัด <code>data:</code> ที่เป็น JSON และบรรทัดว่างสำหรับปิดเหตุการณ์</li><li>เมื่อ client ต่อเข้ามา <code>stream()</code> เพิ่ม queue ของ client ใน <code>subscribers</code> แล้วส่ง <code>snapshot</code>; <code>publish</code> ใส่เหตุการณ์ลง queue ของทุก client ที่เชื่อมต่ออยู่</li><li><code>wait_for(..., timeout=15)</code> ส่ง heartbeat หากไม่มีเหตุการณ์ ส่วน <code>finally</code> นำ queue ออกเมื่อ stream จบหรือถูกยกเลิก <code>StreamingResponse</code> ทยอยส่งข้อมูลแทนการรอผลทั้งหมด</li></ul><p><strong>ข้อจำกัด:</strong> queue อยู่ในหน่วยความจำและไม่มีขนาดสูงสุด ตัวอย่างนี้ใช้หนึ่ง process และไม่เก็บเหตุการณ์ย้อนหลัง หาก client อ่านช้า queue อาจโต; ระบบจริงควรกำหนดขอบเขตและนโยบายเมื่อเต็ม</p><details class="file"><summary>เพิ่ม <code>app/events/router.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/events/router.py">import asyncio
+Invoke-WebRequest -Method Delete -Uri "$base/products/$($product.id)" -Headers $headers</code></pre><p>รายการเริ่มเป็น <code>[]</code> เมื่อฐานข้อมูลว่าง POST ได้ 201 พร้อม ID, PUT ได้ 200 และ DELETE ได้ 204 แล้วลองอ่าน ID ที่ลบเพื่อดู 404</p><aside class="practice"><h3>โจทย์ฝึก</h3><p>เรียก <code>/products</code> โดยไม่มี token (401) และลองสร้างสินค้าที่ stock ติดลบ (422)</p></aside></section><section id="events"><h2>5. SSE</h2><p>เพิ่ม stream ยอดสต็อกและเหตุการณ์สินค้า จากนั้นแทนที่ Product router ให้ประกาศเหตุการณ์หลัง commit และแทนที่ main เพื่อลงทะเบียน SSE</p><article class="file-lesson"><h3><code>app/events/router.py</code></h3><p>ไฟล์นี้ให้ client เปิด HTTP connection ค้างเพื่อรับ Server-Sent Events แทนการร้องขอรายการสินค้าใหม่เป็นระยะ</p><ul><li><code>stock_total()</code> เปิด session สั้น ๆ เพื่อรวม <code>Product.stock</code>; <code>coalesce(..., 0)</code> ทำให้ผลเป็น 0 เมื่อตารางว่าง</li><li><code>encode_event</code> สร้างข้อความตามรูปแบบ SSE: บรรทัด <code>event:</code>, บรรทัด <code>data:</code> ที่เป็น JSON และบรรทัดว่างสำหรับปิดเหตุการณ์</li><li>เมื่อ client ต่อเข้ามา <code>stream()</code> เพิ่ม queue ของ client ใน <code>subscribers</code> แล้วส่ง <code>snapshot</code>; <code>publish</code> ใส่เหตุการณ์ลง queue ของทุก client ที่เชื่อมต่ออยู่</li><li><code>wait_for(..., timeout=15)</code> ส่ง heartbeat หากไม่มีเหตุการณ์ ส่วน <code>finally</code> นำ queue ออกเมื่อ stream จบหรือถูกยกเลิก <code>StreamingResponse</code> ทยอยส่งข้อมูลแทนการรอผลทั้งหมด</li></ul><p><strong>ข้อจำกัด:</strong> queue อยู่ในหน่วยความจำและไม่มีขนาดสูงสุด ตัวอย่างนี้ใช้หนึ่ง process และไม่เก็บเหตุการณ์ย้อนหลัง หาก client อ่านช้า queue อาจโต; ระบบจริงควรกำหนดขอบเขตและนโยบายเมื่อเต็ม</p><details class="file"><summary>เพิ่ม <code>app/events/router.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/events/router.py"># จัดการ queue และรอเหตุการณ์ SSE แบบ asynchronous
+import asyncio
+# แปลงข้อมูลเหตุการณ์เป็นข้อความ JSON
 import json
+# ระบุชนิดข้อมูลของ generator และ async iterator
 from collections.abc import AsyncIterator
 
+# สร้าง API, route, dependency และ HTTP response
 from fastapi import APIRouter, Request
+# ส่งข้อมูล SSE แบบทยอยส่งผ่าน HTTP
 from fastapi.responses import StreamingResponse
+# สร้าง engine และนิพจน์สำหรับทำงานกับฐานข้อมูล
 from sqlalchemy import func, select
+# ใช้ engine, session หรือ Base ที่จัดการฐานข้อมูลร่วมกัน
 from app.database import SessionLocal
+# ใช้ model สินค้าที่เชื่อมกับตาราง products
 from app.products.models import Product
 
-router = APIRouter(prefix=&quot;/events&quot;, tags=[&quot;events&quot;])
+router = APIRouter(prefix="/events", tags=["events"])
 subscribers: set[asyncio.Queue] = set()
 
+# คำนวณจำนวนสต็อกรวมและคืน 0 เมื่อไม่มีสินค้า
 def stock_total() -&gt; int:
     with SessionLocal() as db:
         return db.scalar(select(func.coalesce(func.sum(Product.stock), 0)))
 
+# จัดรูปแบบชื่อและข้อมูลเหตุการณ์ให้เป็นข้อความ SSE
 def encode_event(kind: str, data: dict) -&gt; str:
-    return f&quot;event: {kind}\ndata: {json.dumps(data)}\n\n&quot;
+    return f"event: {kind}\ndata: {json.dumps(data)}\n\n"
 
+# ส่งเหตุการณ์สินค้าไปยัง queue ของผู้เชื่อมต่อแต่ละราย
 def publish(kind: str, product_id: int, total: int) -&gt; None:
-    message = encode_event(kind, {&quot;product_id&quot;: product_id, &quot;stock_total&quot;: total})
+    message = encode_event(kind, {"product_id": product_id, "stock_total": total})
     for queue in tuple(subscribers):
         queue.put_nowait(message)
 
-@router.get(&quot;/products&quot;)
+@router.get("/products")
+# เปิด endpoint สำหรับ client ที่ต้องการรับ SSE
 async def product_events(request: Request):
+    # ส่งยอดเริ่มต้น เหตุการณ์ใหม่ และ heartbeat จน client ยกเลิก
     async def stream() -&gt; AsyncIterator[str]:
         queue: asyncio.Queue = asyncio.Queue()
         subscribers.add(queue)
         try:
-            yield encode_event(&quot;snapshot&quot;, {&quot;stock_total&quot;: stock_total()})
+            yield encode_event("snapshot", {"stock_total": stock_total()})
             while not await request.is_disconnected():
                 try:
                     yield await asyncio.wait_for(queue.get(), timeout=15)
                 except asyncio.TimeoutError:
-                    yield &quot;: heartbeat\n\n&quot;
+                    yield ": heartbeat\n\n"
         finally:
             subscribers.discard(queue)
-    return StreamingResponse(stream(), media_type=&quot;text/event-stream&quot;, headers={&quot;Cache-Control&quot;: &quot;no-cache&quot;, &quot;X-Accel-Buffering&quot;: &quot;no&quot;})
-</code></pre></details></article><article class="file-lesson"><h3><code>app/products/router.py</code></h3><p>Router กำหนด HTTP endpoints และใช้ <code>Depends(current_user)</code> ตรวจ token ก่อนเข้าถึงสินค้า จากนั้นส่งข้อมูลและ session ให้ Product service</p><ul><li><code>GET</code>, <code>POST</code>, <code>PUT</code> และ <code>DELETE</code> เรียก service ที่สอดคล้องกัน; schema ตรวจ request และกำหนด response</li><li>หาก service ส่ง <code>ProductNotFound</code> router แปลงเป็น 404; ลบสำเร็จตอบ 204 โดยไม่มี body</li><li>หลัง service commit สำเร็จ router ส่ง SSE พร้อมยอดสต็อกล่าสุด หากการอ่านยอดรวมหรือส่งเหตุการณ์ล้มเหลวหลัง commit ข้อมูลอาจถูกบันทึกแล้วแม้ request ได้ข้อผิดพลาด</li></ul><details class="file"><summary>แทนที่ <code>app/products/router.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/products/router.py">from fastapi import APIRouter, Depends, HTTPException, Response
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+</code></pre></details></article><article class="file-lesson"><h3><code>app/products/router.py</code></h3><p>Router กำหนด HTTP endpoints และใช้ <code>Depends(current_user)</code> ตรวจ token ก่อนเข้าถึงสินค้า จากนั้นส่งข้อมูลและ session ให้ Product service</p><ul><li><code>GET</code>, <code>POST</code>, <code>PUT</code> และ <code>DELETE</code> เรียก service ที่สอดคล้องกัน; schema ตรวจ request และกำหนด response</li><li>หาก service ส่ง <code>ProductNotFound</code> router แปลงเป็น 404; ลบสำเร็จตอบ 204 โดยไม่มี body</li><li>หลัง service commit สำเร็จ router ส่ง SSE พร้อมยอดสต็อกล่าสุด หากการอ่านยอดรวมหรือส่งเหตุการณ์ล้มเหลวหลัง commit ข้อมูลอาจถูกบันทึกแล้วแม้ request ได้ข้อผิดพลาด</li></ul><details class="file"><summary>แทนที่ <code>app/products/router.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/products/router.py"># สร้าง API, route, dependency และ HTTP response
+from fastapi import APIRouter, Depends, HTTPException, Response
+# กำหนด model และจัดการ session ของฐานข้อมูล
 from sqlalchemy.orm import Session
 
+# ใช้ router หรือ dependency ตรวจผู้ใช้ของ Auth
 from app.auth.router import current_user
+# ใช้ engine, session หรือ Base ที่จัดการฐานข้อมูลร่วมกัน
 from app.database import get_db
+# ใช้ router หรือฟังก์ชันส่งเหตุการณ์ SSE
 from app.events.router import publish, stock_total
+# เรียก business logic ของสินค้าจาก router
 from app.products import service
+# ใช้รูปแบบข้อมูลรับเข้าและส่งกลับของสินค้า
 from app.products.schemas import ProductIn, ProductOut
 
-router = APIRouter(prefix=&quot;/products&quot;, tags=[&quot;products&quot;], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/products", tags=["products"], dependencies=[Depends(current_user)])
 
-@router.get(&quot;&quot;, response_model=list[ProductOut])
+@router.get("", response_model=list[ProductOut])
+# อ่านรายการสินค้าทั้งหมด
 def list_products(db: Session = Depends(get_db)):
     return service.list_products(db)
 
-@router.get(&quot;/{product_id}&quot;, response_model=ProductOut)
+@router.get("/{product_id}", response_model=ProductOut)
+# ค้นหาสินค้าตาม ID และจัดการกรณีไม่พบ
 def get_product(product_id: int, db: Session = Depends(get_db)):
     try:
         return service.get_product(db, product_id)
     except service.ProductNotFound:
-        raise HTTPException(404, &quot;Product not found&quot;) from None
+        raise HTTPException(404, "Product not found") from None
 
-@router.post(&quot;&quot;, response_model=ProductOut, status_code=201)
+@router.post("", response_model=ProductOut, status_code=201)
+# สร้างสินค้าใหม่จากข้อมูลที่ผ่านการตรวจสอบ
 async def create_product(data: ProductIn, db: Session = Depends(get_db)):
     product = service.create_product(db, data)
-    publish(&quot;created&quot;, product.id, stock_total())
+    publish("created", product.id, stock_total())
     return product
 
-@router.put(&quot;/{product_id}&quot;, response_model=ProductOut)
+@router.put("/{product_id}", response_model=ProductOut)
+# แก้ไขข้อมูลสินค้าตาม ID
 async def update_product(product_id: int, data: ProductIn, db: Session = Depends(get_db)):
     try:
         product = service.update_product(db, product_id, data)
     except service.ProductNotFound:
-        raise HTTPException(404, &quot;Product not found&quot;) from None
-    publish(&quot;updated&quot;, product.id, stock_total())
+        raise HTTPException(404, "Product not found") from None
+    publish("updated", product.id, stock_total())
     return product
 
-@router.delete(&quot;/{product_id}&quot;, status_code=204)
+@router.delete("/{product_id}", status_code=204)
+# ลบสินค้าตาม ID
 async def delete_product(product_id: int, db: Session = Depends(get_db)):
     try:
         service.delete_product(db, product_id)
     except service.ProductNotFound:
-        raise HTTPException(404, &quot;Product not found&quot;) from None
-    publish(&quot;deleted&quot;, product_id, stock_total())
+        raise HTTPException(404, "Product not found") from None
+    publish("deleted", product_id, stock_total())
     return Response(status_code=204)
-</code></pre></details></article><article class="file-lesson"><h3><code>app/main.py</code></h3><p>ไฟล์นี้ประกอบแอปสำหรับบทปัจจุบัน: lifespan ตรวจฐานข้อมูลตอนเริ่มและ dispose pool ตอนปิด ส่วน <code>/health</code> ใช้ตรวจ HTTP; เมื่อมี feature เพิ่มจะ import model และลงทะเบียน router ที่ต้องใช้เท่านั้น เปิดกล่องแล้วคัดลอกทั้งไฟล์ไปยัง path เดิม โดยหยุด server ก่อนแทนที่</p><details class="file"><summary>แทนที่ <code>app/main.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/main.py">from contextlib import asynccontextmanager
+</code></pre></details></article><article class="file-lesson"><h3><code>app/main.py</code></h3><p>ไฟล์นี้ประกอบแอปสำหรับบทปัจจุบัน: lifespan ตรวจฐานข้อมูลตอนเริ่มและ dispose pool ตอนปิด ส่วน <code>/health</code> ใช้ตรวจ HTTP; เมื่อมี feature เพิ่มจะ import model และลงทะเบียน router ที่ต้องใช้เท่านั้น เปิดกล่องแล้วคัดลอกทั้งไฟล์ไปยัง path เดิม โดยหยุด server ก่อนแทนที่</p><details class="file"><summary>แทนที่ <code>app/main.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/main.py"># จัดการขั้นตอนเริ่มและหยุดแอปผ่าน lifespan
+from contextlib import asynccontextmanager
+# สร้าง API, route, dependency และ HTTP response
 from fastapi import FastAPI
+# ใช้ engine, session หรือ Base ที่จัดการฐานข้อมูลร่วมกัน
 from app.database import Base, engine
+# ลงทะเบียน model ผู้ใช้กับ metadata ก่อนสร้างตาราง
 from app.auth import models as auth_models
+# ใช้ router หรือ dependency ตรวจผู้ใช้ของ Auth
 from app.auth.router import router as auth_router
+# ลงทะเบียน model สินค้ากับ metadata ก่อนสร้างตาราง
 from app.products import models as product_models
+# นำ router สินค้าไปลงทะเบียนในแอป
 from app.products.router import router as product_router
+# ใช้ router หรือฟังก์ชันส่งเหตุการณ์ SSE
 from app.events.router import router as event_router
 
 @asynccontextmanager
+# เตรียมฐานข้อมูลก่อนรับ request และคืนทรัพยากรเมื่อแอปหยุด
 async def lifespan(app: FastAPI):
     try:
         Base.metadata.create_all(engine)
@@ -471,14 +593,15 @@ async def lifespan(app: FastAPI):
     finally:
         engine.dispose()
 
-app = FastAPI(title=&quot;Product Training API&quot;, lifespan=lifespan)
+app = FastAPI(title="Product Training API", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(product_router)
 app.include_router(event_router)
 
-@app.get(&quot;/health&quot;)
+@app.get("/health")
+# ตอบสถานะว่าแอปสามารถรับ HTTP request ได้
 def health():
-    return {&quot;status&quot;: &quot;ok&quot;}
+    return {"status": "ok"}
 </code></pre></details></article><h3>ทดลอง SSE พร้อม CRUD</h3><p>หยุด API ด้วย Ctrl+C ก่อนแก้ไฟล์หรือเปลี่ยนบท แล้วรันคำสั่งนี้ใน PowerShell ที่เปิดอยู่ใน <code>fastapi/</code>:</p><pre><code>.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000</code></pre><p>เปิด PowerShell อีกหน้าต่างใน <code>fastapi/</code> สำหรับคำสั่งทดสอบ ไม่ต้อง activate virtual environment; เอกสาร API อยู่ที่ <code>http://127.0.0.1:8000/docs</code></p><p>เปิด PowerShell สำหรับ stream อีกหน้าต่างและเปิดค้างไว้:</p><pre><code>curl.exe -N http://127.0.0.1:8000/events/products</code></pre><p>จะเห็น <code>event: snapshot</code> พร้อม <code>stock_total</code> เป็นผลรวมสต็อกปัจจุบัน หากฐานข้อมูลว่างจะเป็น 0 จากนั้นใช้หน้าต่างทดสอบอีกอัน:</p><pre><code>$base = 'http://127.0.0.1:8000'
 $credentials = @{username='student1'; password='password123'} | ConvertTo-Json
 $login = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType 'application/json' -Body $credentials
@@ -487,97 +610,125 @@ $body = @{name='Notebook'; price='49.50'; stock=5} | ConvertTo-Json
 $product = Invoke-RestMethod -Method Post -Uri "$base/products" -Headers $headers -ContentType 'application/json' -Body $body
 $body = @{name='Notebook'; price='49.50'; stock=8} | ConvertTo-Json
 Invoke-RestMethod -Method Put -Uri "$base/products/$($product.id)" -Headers $headers -ContentType 'application/json' -Body $body
-Invoke-WebRequest -Method Delete -Uri "$base/products/$($product.id)" -Headers $headers</code></pre><p>stream แสดงเหตุการณ์ <code>created</code>, <code>updated</code>, <code>deleted</code> พร้อม ID และยอดสต็อกใหม่ หากเริ่มด้วยฐานข้อมูลว่าง ยอดจะเปลี่ยนเป็น 5 → 8 → 0 ปิด stream ด้วย Ctrl+C</p><aside class="practice"><h3>โจทย์ฝึก</h3><p>เปิด stream สองหน้าต่าง สร้างสินค้าแล้วสังเกตว่าแต่ละหน้าต่างได้รับเหตุการณ์</p></aside></section><section id="logs"><h2>6. Logging</h2><p>เพิ่มการตั้งค่า log และแทนที่ Product router กับ main เพื่อเขียน application log ส่วน access log เป็นของ Uvicorn</p><article class="file-lesson"><h3><code>app/config/logging_setup.py</code></h3><p>ไฟล์นี้กำหนดรูปแบบและระดับข้อความของ application log แล้วให้ไฟล์อื่นเรียก <code>logging.getLogger(__name__)</code> เพื่อระบุแหล่งที่มาของข้อความ</p><ul><li><code>basicConfig</code> ตั้งค่า handler พื้นฐานและรูปแบบเวลา ระดับ ชื่อ logger และข้อความ หากโปรแกรมมี root handler อยู่แล้ว การตั้งค่าพื้นฐานนี้อาจไม่แทนที่ handler เดิม</li><li><code>getLogger("app").setLevel(...)</code> กำหนดระดับให้ logger ในแพ็กเกจ <code>app</code> เช่น INFO แสดงข้อความ INFO ขึ้นไป ส่วน WARNING ซ่อน INFO</li><li>Uvicorn จัดการ access log ของตัวเองแยกต่างหาก จึงอาจยังเห็น request เมื่อปรับ <code>LOG_LEVEL</code> ของแอป</li></ul><details class="file"><summary>เพิ่ม <code>app/config/logging_setup.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/config/logging_setup.py">import logging
+Invoke-WebRequest -Method Delete -Uri "$base/products/$($product.id)" -Headers $headers</code></pre><p>stream แสดงเหตุการณ์ <code>created</code>, <code>updated</code>, <code>deleted</code> พร้อม ID และยอดสต็อกใหม่ หากเริ่มด้วยฐานข้อมูลว่าง ยอดจะเปลี่ยนเป็น 5 → 8 → 0 ปิด stream ด้วย Ctrl+C</p><aside class="practice"><h3>โจทย์ฝึก</h3><p>เปิด stream สองหน้าต่าง สร้างสินค้าแล้วสังเกตว่าแต่ละหน้าต่างได้รับเหตุการณ์</p></aside></section><section id="logs"><h2>6. Logging</h2><p>เพิ่มการตั้งค่า log และแทนที่ Product router กับ main เพื่อเขียน application log ส่วน access log เป็นของ Uvicorn</p><article class="file-lesson"><h3><code>app/config/logging_setup.py</code></h3><p>ไฟล์นี้กำหนดรูปแบบและระดับข้อความของ application log แล้วให้ไฟล์อื่นเรียก <code>logging.getLogger(__name__)</code> เพื่อระบุแหล่งที่มาของข้อความ</p><ul><li><code>basicConfig</code> ตั้งค่า handler พื้นฐานและรูปแบบเวลา ระดับ ชื่อ logger และข้อความ หากโปรแกรมมี root handler อยู่แล้ว การตั้งค่าพื้นฐานนี้อาจไม่แทนที่ handler เดิม</li><li><code>getLogger("app").setLevel(...)</code> กำหนดระดับให้ logger ในแพ็กเกจ <code>app</code> เช่น INFO แสดงข้อความ INFO ขึ้นไป ส่วน WARNING ซ่อน INFO</li><li>Uvicorn จัดการ access log ของตัวเองแยกต่างหาก จึงอาจยังเห็น request เมื่อปรับ <code>LOG_LEVEL</code> ของแอป</li></ul><details class="file"><summary>เพิ่ม <code>app/config/logging_setup.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/config/logging_setup.py"># สร้างและเขียน application log
+import logging
+# ใช้ค่าตั้งค่ากลางของแอป
 from app.config.settings import settings
 
+# กำหนดระดับและรูปแบบ application log จากค่าตั้งค่า
 def configure_logging() -&gt; None:
     logging.basicConfig(
         level=settings.log_level,
-        format=&quot;%(asctime)s %(levelname)s %(name)s: %(message)s&quot;,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    logging.getLogger(&quot;app&quot;).setLevel(settings.log_level)
-</code></pre></details></article><article class="file-lesson"><h3><code>app/products/router.py</code></h3><p>Router กำหนด HTTP endpoints และใช้ <code>Depends(current_user)</code> ตรวจ token ก่อนเข้าถึงสินค้า จากนั้นส่งข้อมูลและ session ให้ Product service</p><ul><li><code>GET</code>, <code>POST</code>, <code>PUT</code> และ <code>DELETE</code> เรียก service ที่สอดคล้องกัน; schema ตรวจ request และกำหนด response</li><li>หาก service ส่ง <code>ProductNotFound</code> router แปลงเป็น 404; ลบสำเร็จตอบ 204 โดยไม่มี body</li><li>หลัง service commit สำเร็จ router เขียน log และส่ง SSE พร้อมยอดสต็อกล่าสุด หากการอ่านยอดรวมหรือส่งเหตุการณ์ล้มเหลวหลัง commit ข้อมูลอาจถูกบันทึกแล้วแม้ request ได้ข้อผิดพลาด</li></ul><details class="file"><summary>แทนที่ <code>app/products/router.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/products/router.py">import logging
+    logging.getLogger("app").setLevel(settings.log_level)
+</code></pre></details></article><article class="file-lesson"><h3><code>app/products/router.py</code></h3><p>Router กำหนด HTTP endpoints และใช้ <code>Depends(current_user)</code> ตรวจ token ก่อนเข้าถึงสินค้า จากนั้นส่งข้อมูลและ session ให้ Product service</p><ul><li><code>GET</code>, <code>POST</code>, <code>PUT</code> และ <code>DELETE</code> เรียก service ที่สอดคล้องกัน; schema ตรวจ request และกำหนด response</li><li>หาก service ส่ง <code>ProductNotFound</code> router แปลงเป็น 404; ลบสำเร็จตอบ 204 โดยไม่มี body</li><li>หลัง service commit สำเร็จ router เขียน log และส่ง SSE พร้อมยอดสต็อกล่าสุด หากการอ่านยอดรวมหรือส่งเหตุการณ์ล้มเหลวหลัง commit ข้อมูลอาจถูกบันทึกแล้วแม้ request ได้ข้อผิดพลาด</li></ul><details class="file"><summary>แทนที่ <code>app/products/router.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/products/router.py"># สร้างและเขียน application log
+import logging
+# สร้าง API, route, dependency และ HTTP response
 from fastapi import APIRouter, Depends, HTTPException, Response
+# กำหนด model และจัดการ session ของฐานข้อมูล
 from sqlalchemy.orm import Session
 
+# ใช้ router หรือ dependency ตรวจผู้ใช้ของ Auth
 from app.auth.router import current_user
+# ใช้ engine, session หรือ Base ที่จัดการฐานข้อมูลร่วมกัน
 from app.database import get_db
+# ใช้ router หรือฟังก์ชันส่งเหตุการณ์ SSE
 from app.events.router import publish, stock_total
+# เรียก business logic ของสินค้าจาก router
 from app.products import service
+# ใช้รูปแบบข้อมูลรับเข้าและส่งกลับของสินค้า
 from app.products.schemas import ProductIn, ProductOut
 
-router = APIRouter(prefix=&quot;/products&quot;, tags=[&quot;products&quot;], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/products", tags=["products"], dependencies=[Depends(current_user)])
 logger = logging.getLogger(__name__)
 
-@router.get(&quot;&quot;, response_model=list[ProductOut])
+@router.get("", response_model=list[ProductOut])
+# อ่านรายการสินค้าทั้งหมด
 def list_products(db: Session = Depends(get_db)):
     return service.list_products(db)
 
-@router.get(&quot;/{product_id}&quot;, response_model=ProductOut)
+@router.get("/{product_id}", response_model=ProductOut)
+# ค้นหาสินค้าตาม ID และจัดการกรณีไม่พบ
 def get_product(product_id: int, db: Session = Depends(get_db)):
     try:
         return service.get_product(db, product_id)
     except service.ProductNotFound:
-        raise HTTPException(404, &quot;Product not found&quot;) from None
+        raise HTTPException(404, "Product not found") from None
 
-@router.post(&quot;&quot;, response_model=ProductOut, status_code=201)
+@router.post("", response_model=ProductOut, status_code=201)
+# สร้างสินค้าใหม่จากข้อมูลที่ผ่านการตรวจสอบ
 async def create_product(data: ProductIn, db: Session = Depends(get_db)):
     product = service.create_product(db, data)
-    logger.info(&quot;Product created id=%s&quot;, product.id)
-    publish(&quot;created&quot;, product.id, stock_total())
+    logger.info("Product created id=%s", product.id)
+    publish("created", product.id, stock_total())
     return product
 
-@router.put(&quot;/{product_id}&quot;, response_model=ProductOut)
+@router.put("/{product_id}", response_model=ProductOut)
+# แก้ไขข้อมูลสินค้าตาม ID
 async def update_product(product_id: int, data: ProductIn, db: Session = Depends(get_db)):
     try:
         product = service.update_product(db, product_id, data)
     except service.ProductNotFound:
-        raise HTTPException(404, &quot;Product not found&quot;) from None
-    logger.info(&quot;Product updated id=%s&quot;, product.id)
-    publish(&quot;updated&quot;, product.id, stock_total())
+        raise HTTPException(404, "Product not found") from None
+    logger.info("Product updated id=%s", product.id)
+    publish("updated", product.id, stock_total())
     return product
 
-@router.delete(&quot;/{product_id}&quot;, status_code=204)
+@router.delete("/{product_id}", status_code=204)
+# ลบสินค้าตาม ID
 async def delete_product(product_id: int, db: Session = Depends(get_db)):
     try:
         service.delete_product(db, product_id)
     except service.ProductNotFound:
-        raise HTTPException(404, &quot;Product not found&quot;) from None
-    logger.info(&quot;Product deleted id=%s&quot;, product_id)
-    publish(&quot;deleted&quot;, product_id, stock_total())
+        raise HTTPException(404, "Product not found") from None
+    logger.info("Product deleted id=%s", product_id)
+    publish("deleted", product_id, stock_total())
     return Response(status_code=204)
-</code></pre></details></article><article class="file-lesson"><h3><code>app/main.py</code></h3><p>ไฟล์นี้ประกอบแอปสำหรับบทปัจจุบัน: lifespan ตรวจฐานข้อมูลตอนเริ่มและ dispose pool ตอนปิด ส่วน <code>/health</code> ใช้ตรวจ HTTP; เมื่อมี feature เพิ่มจะ import model และลงทะเบียน router ที่ต้องใช้เท่านั้น เปิดกล่องแล้วคัดลอกทั้งไฟล์ไปยัง path เดิม โดยหยุด server ก่อนแทนที่</p><details class="file"><summary>แทนที่ <code>app/main.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/main.py">import logging
+</code></pre></details></article><article class="file-lesson"><h3><code>app/main.py</code></h3><p>ไฟล์นี้ประกอบแอปสำหรับบทปัจจุบัน: lifespan ตรวจฐานข้อมูลตอนเริ่มและ dispose pool ตอนปิด ส่วน <code>/health</code> ใช้ตรวจ HTTP; เมื่อมี feature เพิ่มจะ import model และลงทะเบียน router ที่ต้องใช้เท่านั้น เปิดกล่องแล้วคัดลอกทั้งไฟล์ไปยัง path เดิม โดยหยุด server ก่อนแทนที่</p><details class="file"><summary>แทนที่ <code>app/main.py</code> — เปิดเพื่อคัดลอกทั้งไฟล์</summary><pre><code data-path="app/main.py"># สร้างและเขียน application log
+import logging
+# จัดการขั้นตอนเริ่มและหยุดแอปผ่าน lifespan
 from contextlib import asynccontextmanager
+# สร้าง API, route, dependency และ HTTP response
 from fastapi import FastAPI
+# ตั้งค่า application logging เมื่อแอปเริ่ม
 from app.config.logging_setup import configure_logging
+# ใช้ engine, session หรือ Base ที่จัดการฐานข้อมูลร่วมกัน
 from app.database import Base, engine
+# ลงทะเบียน model ผู้ใช้กับ metadata ก่อนสร้างตาราง
 from app.auth import models as auth_models
+# ลงทะเบียน model สินค้ากับ metadata ก่อนสร้างตาราง
 from app.products import models as product_models
+# ใช้ router หรือ dependency ตรวจผู้ใช้ของ Auth
 from app.auth.router import router as auth_router
+# นำ router สินค้าไปลงทะเบียนในแอป
 from app.products.router import router as product_router
+# ใช้ router หรือฟังก์ชันส่งเหตุการณ์ SSE
 from app.events.router import router as event_router
 
 configure_logging()
 logger = logging.getLogger(__name__)
 
 @asynccontextmanager
+# เตรียมฐานข้อมูลก่อนรับ request และคืนทรัพยากรเมื่อแอปหยุด
 async def lifespan(app: FastAPI):
     try:
         Base.metadata.create_all(engine)
-        logger.info(&quot;Database connected and tables ready&quot;)
+        logger.info("Database connected and tables ready")
         yield
     finally:
         engine.dispose()
-        logger.info(&quot;Database pool disposed&quot;)
+        logger.info("Database pool disposed")
 
-app = FastAPI(title=&quot;Product Training API&quot;, lifespan=lifespan)
+app = FastAPI(title="Product Training API", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(product_router)
 app.include_router(event_router)
 
-@app.get(&quot;/health&quot;)
+@app.get("/health")
+# ตอบสถานะว่าแอปสามารถรับ HTTP request ได้
 def health():
-    return {&quot;status&quot;: &quot;ok&quot;}
+    return {"status": "ok"}
 </code></pre></details></article><h3>ทดลอง application log และ access log</h3><p>หยุด API ด้วย Ctrl+C ก่อนแก้ไฟล์หรือเปลี่ยนบท แล้วรันคำสั่งนี้ใน PowerShell ที่เปิดอยู่ใน <code>fastapi/</code>:</p><pre><code>.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000</code></pre><p>เปิด PowerShell อีกหน้าต่างใน <code>fastapi/</code> สำหรับคำสั่งทดสอบ ไม่ต้อง activate virtual environment; เอกสาร API อยู่ที่ <code>http://127.0.0.1:8000/docs</code></p><p>ในหน้าต่างทดสอบ ให้ login และสร้างสินค้าเพื่อดูทั้ง application log และ Uvicorn access log:</p><pre><code>$base = 'http://127.0.0.1:8000'
 $credentials = @{username='student1'; password='password123'} | ConvertTo-Json
 $login = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType 'application/json' -Body $credentials
